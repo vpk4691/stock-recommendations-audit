@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sunny Play World</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="scene" aria-label="Playful scene with bright colors and shapes">
+      <div class="sky"></div>
+      <div class="confetti" aria-hidden="true"></div>
+
+      <section class="hero">
+        <div class="title-block">
+          <p class="eyebrow">Phonics Play</p>
+          <h1>Sound &amp; Picture</h1>
+          <p class="sub">Press the right arrow to see the next sound.</p>
+        </div>
+
+        <div class="sunny" role="img" aria-label="Smiling sun with rosy cheeks">
+          <svg viewBox="0 0 240 240" aria-hidden="true">
+            <defs>
+              <linearGradient id="sunshine" x1="0" x2="1" y1="0" y2="1">
+                <stop offset="0%" stop-color="#ffd66b" />
+                <stop offset="100%" stop-color="#ff9f50" />
+              </linearGradient>
+            </defs>
+            <circle cx="120" cy="120" r="78" fill="url(#sunshine)" />
+            <g class="sun-rays">
+              <circle cx="120" cy="18" r="10" />
+              <circle cx="210" cy="60" r="10" />
+              <circle cx="222" cy="140" r="10" />
+              <circle cx="180" cy="210" r="10" />
+              <circle cx="60" cy="222" r="10" />
+              <circle cx="18" cy="120" r="10" />
+            </g>
+            <circle cx="92" cy="110" r="12" fill="#3a2d2d" />
+            <circle cx="148" cy="110" r="12" fill="#3a2d2d" />
+            <path d="M92 145 Q120 170 148 145" fill="none" stroke="#3a2d2d" stroke-width="10" stroke-linecap="round" />
+            <circle cx="78" cy="138" r="12" fill="#ff7fa0" />
+            <circle cx="162" cy="138" r="12" fill="#ff7fa0" />
+          </svg>
+        </div>
+      </section>
+
+      <section class="phonics-card" aria-live="polite">
+        <div class="card letter-card">
+          <div class="big-letter" id="letter">A a</div>
+          <div class="word" id="word">Apple</div>
+          <div class="alphabet-strip" id="alphabetStrip" aria-label="Alphabet strip"></div>
+          <button class="say" id="sayButton" type="button">Say it</button>
+        </div>
+        <div class="card image-card">
+          <div class="image" id="image" role="img" aria-label="Apple"></div>
+        </div>
+      </section>
+
+      <section class="msrachel" aria-label="Sing with Ms. Rachel">
+        <div class="card msrachel-card">
+          <div class="msrachel-photo">
+            <img
+              src="https://www.msrachel.com/cdn/shop/files/Group_626.png?v=1723567395&width=1240"
+              alt="Ms. Rachel smiling and waving"
+              loading="lazy"
+              decoding="async"
+            />
+            <a class="photo-credit" href="https://www.msrachel.com/" target="_blank" rel="noopener noreferrer">
+              Photo: MsRachel.com
+            </a>
+          </div>
+          <div class="msrachel-text">
+            <h2>Sing Wheels on the Bus</h2>
+            <p>Press the button to sing along with Ms. Rachel.</p>
+            <button class="say" id="toggleSong" type="button">Play Song</button>
+            <p class="audio-note">Audio plays from a local file: `audio/wheels-on-the-bus.mp3`.</p>
+            <audio id="songAudio" preload="none">
+              <source src="audio/wheels-on-the-bus.mp3" type="audio/mpeg" />
+            </audio>
+          </div>
+        </div>
+      </section>
+
+      <section class="ground" aria-label="Soft hills">
+        <div class="hill hill-a"></div>
+        <div class="hill hill-b"></div>
+        <div class="hill hill-c"></div>
+      </section>
+    </main>
+
+    <script src="script.js"></script>
+  </body>
+</html>

@@ -1,0 +1,31 @@
+symbol,name,exchange,market
+AAPL,Apple Inc,NASDAQ,US
+MSFT,Microsoft Corp,NASDAQ,US
+GOOGL,Alphabet Inc Class A,NASDAQ,US
+AMZN,Amazon.com Inc,NASDAQ,US
+TSLA,Tesla Inc,NASDAQ,US
+NVDA,NVIDIA Corp,NASDAQ,US
+META,Meta Platforms Inc,NASDAQ,US
+JPM,JPMorgan Chase & Co,NYSE,US
+V,Visa Inc,NYSE,US
+MA,Mastercard Inc,NYSE,US
+NFLX,Netflix Inc,NASDAQ,US
+DIS,The Walt Disney Co,NYSE,US
+KO,Coca-Cola Co,NYSE,US
+PEP,PepsiCo Inc,NASDAQ,US
+INTC,Intel Corp,NASDAQ,US
+CSCO,Cisco Systems Inc,NASDAQ,US
+ADBE,Adobe Inc,NASDAQ,US
+ORCL,Oracle Corp,NYSE,US
+PFE,Pfizer Inc,NYSE,US
+BAC,Bank of America Corp,NYSE,US
+WMT,Walmart Inc,NYSE,US
+COST,Costco Wholesale Corp,NASDAQ,US
+XOM,Exxon Mobil Corp,NYSE,US
+CVX,Chevron Corp,NYSE,US
+BA,Boeing Co,NYSE,US
+GE,General Electric Co,NYSE,US
+NKE,Nike Inc,NYSE,US
+CRM,Salesforce Inc,NYSE,US
+PYPL,PayPal Holdings Inc,NASDAQ,US
+UBER,Uber Technologies Inc,NYSE,US

@@ -1,0 +1,16 @@
+{
+  "youtube_video_urls": [
+    "https://www.youtube.com/watch?v=VIDEO_ID"
+  ],
+  "youtube_channel_urls": [
+    "https://www.youtube.com/@ChannelHandle"
+  ],
+  "analysis_windows_months": [6, 12],
+  "horizons_days": [30, 90, 180, 365],
+  "max_videos_per_channel": 50,
+  "language": "en",
+  "use_auto_captions": true,
+  "benchmark_symbol": "SPY",
+  "output_dir": "reports",
+  "database_path": "mvp.sqlite"
+}
