@@ -1,31 +1,506 @@
 symbol,name,exchange,market
-AAPL,Apple Inc,NASDAQ,US
-MSFT,Microsoft Corp,NASDAQ,US
-GOOGL,Alphabet Inc Class A,NASDAQ,US
-AMZN,Amazon.com Inc,NASDAQ,US
-TSLA,Tesla Inc,NASDAQ,US
-NVDA,NVIDIA Corp,NASDAQ,US
-META,Meta Platforms Inc,NASDAQ,US
-JPM,JPMorgan Chase & Co,NYSE,US
-V,Visa Inc,NYSE,US
-MA,Mastercard Inc,NYSE,US
-NFLX,Netflix Inc,NASDAQ,US
-DIS,The Walt Disney Co,NYSE,US
-KO,Coca-Cola Co,NYSE,US
-PEP,PepsiCo Inc,NASDAQ,US
-INTC,Intel Corp,NASDAQ,US
-CSCO,Cisco Systems Inc,NASDAQ,US
-ADBE,Adobe Inc,NASDAQ,US
-ORCL,Oracle Corp,NYSE,US
-PFE,Pfizer Inc,NYSE,US
-BAC,Bank of America Corp,NYSE,US
-WMT,Walmart Inc,NYSE,US
-COST,Costco Wholesale Corp,NASDAQ,US
-XOM,Exxon Mobil Corp,NYSE,US
-CVX,Chevron Corp,NYSE,US
-BA,Boeing Co,NYSE,US
-GE,General Electric Co,NYSE,US
-NKE,Nike Inc,NYSE,US
-CRM,Salesforce Inc,NYSE,US
-PYPL,PayPal Holdings Inc,NASDAQ,US
-UBER,Uber Technologies Inc,NYSE,US
+MMM,3M,NYSE,US
+AOS,A. O. Smith,NYSE,US
+ABT,Abbott Laboratories,NYSE,US
+ABBV,AbbVie,NYSE,US
+ACN,Accenture,NYSE,US
+ADBE,Adobe Inc.,NYSE,US
+AMD,Advanced Micro Devices,NYSE,US
+AES,AES Corporation,NYSE,US
+AFL,Aflac,NYSE,US
+A,Agilent Technologies,NYSE,US
+APD,Air Products,NYSE,US
+ABNB,Airbnb,NYSE,US
+AKAM,Akamai Technologies,NYSE,US
+ALB,Albemarle Corporation,NYSE,US
+ARE,Alexandria Real Estate Equities,NYSE,US
+ALGN,Align Technology,NYSE,US
+ALLE,Allegion,NYSE,US
+LNT,Alliant Energy,NYSE,US
+ALL,Allstate,NYSE,US
+GOOGL,Alphabet Inc. (Class A),NYSE,US
+GOOG,Alphabet Inc. (Class C),NYSE,US
+MO,Altria,NYSE,US
+AMZN,Amazon,NYSE,US
+AMCR,Amcor,NYSE,US
+AEE,Ameren,NYSE,US
+AEP,American Electric Power,NYSE,US
+AXP,American Express,NYSE,US
+AIG,American International Group,NYSE,US
+AMT,American Tower,NYSE,US
+AWK,American Water Works,NYSE,US
+AMP,Ameriprise Financial,NYSE,US
+AME,Ametek,NYSE,US
+AMGN,Amgen,NYSE,US
+APH,Amphenol,NYSE,US
+ADI,Analog Devices,NYSE,US
+AON,Aon plc,NYSE,US
+APA,APA Corporation,NYSE,US
+APO,Apollo Global Management,NYSE,US
+AAPL,Apple Inc.,NYSE,US
+AMAT,Applied Materials,NYSE,US
+APTV,Aptiv,NYSE,US
+ACGL,Arch Capital Group,NYSE,US
+ADM,Archer Daniels Midland,NYSE,US
+ANET,Arista Networks,NYSE,US
+AJG,Arthur J. Gallagher & Co.,NYSE,US
+AIZ,Assurant,NYSE,US
+T,AT&T,NYSE,US
+ATO,Atmos Energy,NYSE,US
+ADSK,Autodesk,NYSE,US
+ADP,Automatic Data Processing,NYSE,US
+AZO,AutoZone,NYSE,US
+AVB,AvalonBay Communities,NYSE,US
+AVY,Avery Dennison,NYSE,US
+AXON,Axon Enterprise,NYSE,US
+BKR,Baker Hughes,NYSE,US
+BALL,Ball Corporation,NYSE,US
+BAC,Bank of America,NYSE,US
+BAX,Baxter International,NYSE,US
+BDX,Becton Dickinson,NYSE,US
+BRK.B,Berkshire Hathaway,NYSE,US
+BBY,Best Buy,NYSE,US
+TECH,Bio-Techne,NYSE,US
+BIIB,Biogen,NYSE,US
+BLK,BlackRock,NYSE,US
+BX,Blackstone Inc.,NYSE,US
+XYZ,"Block, Inc.",NYSE,US
+BK,BNY Mellon,NYSE,US
+BA,Boeing,NYSE,US
+BKNG,Booking Holdings,NYSE,US
+BSX,Boston Scientific,NYSE,US
+BMY,Bristol Myers Squibb,NYSE,US
+AVGO,Broadcom,NYSE,US
+BR,Broadridge Financial Solutions,NYSE,US
+BRO,Brown & Brown,NYSE,US
+BF.B,Brown–Forman,NYSE,US
+BLDR,Builders FirstSource,NYSE,US
+BG,Bunge Global,NYSE,US
+BXP,"BXP, Inc.",NYSE,US
+CHRW,C.H. Robinson,NYSE,US
+CDNS,Cadence Design Systems,NYSE,US
+CZR,Caesars Entertainment,NYSE,US
+CPT,Camden Property Trust,NYSE,US
+CPB,Campbell's Company (The),NYSE,US
+COF,Capital One,NYSE,US
+CAH,Cardinal Health,NYSE,US
+KMX,CarMax,NYSE,US
+CCL,Carnival,NYSE,US
+CARR,Carrier Global,NYSE,US
+CAT,Caterpillar Inc.,NYSE,US
+CBOE,Cboe Global Markets,NYSE,US
+CBRE,CBRE Group,NYSE,US
+CDW,CDW Corporation,NYSE,US
+COR,Cencora,NYSE,US
+CNC,Centene Corporation,NYSE,US
+CNP,CenterPoint Energy,NYSE,US
+CF,CF Industries,NYSE,US
+CRL,Charles River Laboratories,NYSE,US
+SCHW,Charles Schwab Corporation,NYSE,US
+CHTR,Charter Communications,NYSE,US
+CVX,Chevron Corporation,NYSE,US
+CMG,Chipotle Mexican Grill,NYSE,US
+CB,Chubb Limited,NYSE,US
+CHD,Church & Dwight,NYSE,US
+CI,Cigna,NYSE,US
+CINF,Cincinnati Financial,NYSE,US
+CTAS,Cintas,NYSE,US
+CSCO,Cisco,NYSE,US
+C,Citigroup,NYSE,US
+CFG,Citizens Financial Group,NYSE,US
+CLX,Clorox,NYSE,US
+CME,CME Group,NYSE,US
+CMS,CMS Energy,NYSE,US
+KO,Coca-Cola Company (The),NYSE,US
+CTSH,Cognizant,NYSE,US
+COIN,Coinbase,NYSE,US
+CL,Colgate-Palmolive,NYSE,US
+CMCSA,Comcast,NYSE,US
+CAG,Conagra Brands,NYSE,US
+COP,ConocoPhillips,NYSE,US
+ED,Consolidated Edison,NYSE,US
+STZ,Constellation Brands,NYSE,US
+CEG,Constellation Energy,NYSE,US
+COO,Cooper Companies (The),NYSE,US
+CPRT,Copart,NYSE,US
+GLW,Corning Inc.,NYSE,US
+CPAY,Corpay,NYSE,US
+CTVA,Corteva,NYSE,US
+CSGP,CoStar Group,NYSE,US
+COST,Costco,NYSE,US
+CTRA,Coterra,NYSE,US
+CRWD,CrowdStrike,NYSE,US
+CCI,Crown Castle,NYSE,US
+CSX,CSX Corporation,NYSE,US
+CMI,Cummins,NYSE,US
+CVS,CVS Health,NYSE,US
+DHR,Danaher Corporation,NYSE,US
+DRI,Darden Restaurants,NYSE,US
+DDOG,Datadog,NYSE,US
+DVA,DaVita,NYSE,US
+DAY,Dayforce,NYSE,US
+DECK,Deckers Brands,NYSE,US
+DE,Deere & Company,NYSE,US
+DELL,Dell Technologies,NYSE,US
+DAL,Delta Air Lines,NYSE,US
+DVN,Devon Energy,NYSE,US
+DXCM,Dexcom,NYSE,US
+FANG,Diamondback Energy,NYSE,US
+DLR,Digital Realty,NYSE,US
+DG,Dollar General,NYSE,US
+DLTR,Dollar Tree,NYSE,US
+D,Dominion Energy,NYSE,US
+DPZ,Domino's,NYSE,US
+DASH,DoorDash,NYSE,US
+DOV,Dover Corporation,NYSE,US
+DOW,Dow Inc.,NYSE,US
+DHI,D. R. Horton,NYSE,US
+DTE,DTE Energy,NYSE,US
+DUK,Duke Energy,NYSE,US
+DD,DuPont,NYSE,US
+EMN,Eastman Chemical Company,NYSE,US
+ETN,Eaton Corporation,NYSE,US
+EBAY,eBay Inc.,NYSE,US
+ECL,Ecolab,NYSE,US
+EIX,Edison International,NYSE,US
+EW,Edwards Lifesciences,NYSE,US
+EA,Electronic Arts,NYSE,US
+ELV,Elevance Health,NYSE,US
+EMR,Emerson Electric,NYSE,US
+ENPH,Enphase Energy,NYSE,US
+ETR,Entergy,NYSE,US
+EOG,EOG Resources,NYSE,US
+EPAM,EPAM Systems,NYSE,US
+EQT,EQT Corporation,NYSE,US
+EFX,Equifax,NYSE,US
+EQIX,Equinix,NYSE,US
+EQR,Equity Residential,NYSE,US
+ERIE,Erie Indemnity,NYSE,US
+ESS,Essex Property Trust,NYSE,US
+EL,Estée Lauder Companies (The),NYSE,US
+EG,Everest Group,NYSE,US
+EVRG,Evergy,NYSE,US
+ES,Eversource Energy,NYSE,US
+EXC,Exelon,NYSE,US
+EXE,Expand Energy,NYSE,US
+EXPE,Expedia Group,NYSE,US
+EXPD,Expeditors International,NYSE,US
+EXR,Extra Space Storage,NYSE,US
+XOM,ExxonMobil,NYSE,US
+FFIV,"F5, Inc.",NYSE,US
+FDS,FactSet,NYSE,US
+FICO,Fair Isaac,NYSE,US
+FAST,Fastenal,NYSE,US
+FRT,Federal Realty Investment Trust,NYSE,US
+FDX,FedEx,NYSE,US
+FIS,Fidelity National Information Services,NYSE,US
+FITB,Fifth Third Bancorp,NYSE,US
+FSLR,First Solar,NYSE,US
+FE,FirstEnergy,NYSE,US
+FI,Fiserv,NYSE,US
+F,Ford Motor Company,NYSE,US
+FTNT,Fortinet,NYSE,US
+FTV,Fortive,NYSE,US
+FOXA,Fox Corporation (Class A),NYSE,US
+FOX,Fox Corporation (Class B),NYSE,US
+BEN,Franklin Resources,NYSE,US
+FCX,Freeport-McMoRan,NYSE,US
+GRMN,Garmin,NYSE,US
+IT,Gartner,NYSE,US
+GE,GE Aerospace,NYSE,US
+GEHC,GE HealthCare,NYSE,US
+GEV,GE Vernova,NYSE,US
+GEN,Gen Digital,NYSE,US
+GNRC,Generac,NYSE,US
+GD,General Dynamics,NYSE,US
+GIS,General Mills,NYSE,US
+GM,General Motors,NYSE,US
+GPC,Genuine Parts Company,NYSE,US
+GILD,Gilead Sciences,NYSE,US
+GPN,Global Payments,NYSE,US
+GL,Globe Life,NYSE,US
+GDDY,GoDaddy,NYSE,US
+GS,Goldman Sachs,NYSE,US
+HAL,Halliburton,NYSE,US
+HIG,Hartford (The),NYSE,US
+HAS,Hasbro,NYSE,US
+HCA,HCA Healthcare,NYSE,US
+DOC,Healthpeak Properties,NYSE,US
+HSIC,Henry Schein,NYSE,US
+HSY,Hershey Company (The),NYSE,US
+HPE,Hewlett Packard Enterprise,NYSE,US
+HLT,Hilton Worldwide,NYSE,US
+HOLX,Hologic,NYSE,US
+HD,Home Depot (The),NYSE,US
+HON,Honeywell,NYSE,US
+HRL,Hormel Foods,NYSE,US
+HST,Host Hotels & Resorts,NYSE,US
+HWM,Howmet Aerospace,NYSE,US
+HPQ,HP Inc.,NYSE,US
+HUBB,Hubbell Incorporated,NYSE,US
+HUM,Humana,NYSE,US
+HBAN,Huntington Bancshares,NYSE,US
+HII,Huntington Ingalls Industries,NYSE,US
+IBM,IBM,NYSE,US
+IEX,IDEX Corporation,NYSE,US
+IDXX,Idexx Laboratories,NYSE,US
+ITW,Illinois Tool Works,NYSE,US
+INCY,Incyte,NYSE,US
+IR,Ingersoll Rand,NYSE,US
+PODD,Insulet Corporation,NYSE,US
+INTC,Intel,NYSE,US
+ICE,Intercontinental Exchange,NYSE,US
+IFF,International Flavors & Fragrances,NYSE,US
+IP,International Paper,NYSE,US
+IPG,Interpublic Group of Companies (The),NYSE,US
+INTU,Intuit,NYSE,US
+ISRG,Intuitive Surgical,NYSE,US
+IVZ,Invesco,NYSE,US
+INVH,Invitation Homes,NYSE,US
+IQV,IQVIA,NYSE,US
+IRM,Iron Mountain,NYSE,US
+JBHT,J.B. Hunt,NYSE,US
+JBL,Jabil,NYSE,US
+JKHY,Jack Henry & Associates,NYSE,US
+J,Jacobs Solutions,NYSE,US
+JNJ,Johnson & Johnson,NYSE,US
+JCI,Johnson Controls,NYSE,US
+JPM,JPMorgan Chase,NYSE,US
+K,Kellanova,NYSE,US
+KVUE,Kenvue,NYSE,US
+KDP,Keurig Dr Pepper,NYSE,US
+KEY,KeyCorp,NYSE,US
+KEYS,Keysight Technologies,NYSE,US
+KMB,Kimberly-Clark,NYSE,US
+KIM,Kimco Realty,NYSE,US
+KMI,Kinder Morgan,NYSE,US
+KKR,KKR & Co.,NYSE,US
+KLAC,KLA Corporation,NYSE,US
+KHC,Kraft Heinz,NYSE,US
+KR,Kroger,NYSE,US
+LHX,L3Harris,NYSE,US
+LH,Labcorp,NYSE,US
+LRCX,Lam Research,NYSE,US
+LW,Lamb Weston,NYSE,US
+LVS,Las Vegas Sands,NYSE,US
+LDOS,Leidos,NYSE,US
+LEN,Lennar,NYSE,US
+LII,Lennox International,NYSE,US
+LLY,Lilly (Eli),NYSE,US
+LIN,Linde plc,NYSE,US
+LYV,Live Nation Entertainment,NYSE,US
+LKQ,LKQ Corporation,NYSE,US
+LMT,Lockheed Martin,NYSE,US
+L,Loews Corporation,NYSE,US
+LOW,Lowe's,NYSE,US
+LULU,Lululemon Athletica,NYSE,US
+LYB,LyondellBasell,NYSE,US
+MTB,M&T Bank,NYSE,US
+MPC,Marathon Petroleum,NYSE,US
+MKTX,MarketAxess,NYSE,US
+MAR,Marriott International,NYSE,US
+MMC,Marsh McLennan,NYSE,US
+MLM,Martin Marietta Materials,NYSE,US
+MAS,Masco,NYSE,US
+MA,Mastercard,NYSE,US
+MTCH,Match Group,NYSE,US
+MKC,McCormick & Company,NYSE,US
+MCD,McDonald's,NYSE,US
+MCK,McKesson Corporation,NYSE,US
+MDT,Medtronic,NYSE,US
+MRK,Merck & Co.,NYSE,US
+META,Meta Platforms,NYSE,US
+MET,MetLife,NYSE,US
+MTD,Mettler Toledo,NYSE,US
+MGM,MGM Resorts,NYSE,US
+MCHP,Microchip Technology,NYSE,US
+MU,Micron Technology,NYSE,US
+MSFT,Microsoft,NYSE,US
+MAA,Mid-America Apartment Communities,NYSE,US
+MRNA,Moderna,NYSE,US
+MHK,Mohawk Industries,NYSE,US
+MOH,Molina Healthcare,NYSE,US
+TAP,Molson Coors Beverage Company,NYSE,US
+MDLZ,Mondelez International,NYSE,US
+MPWR,Monolithic Power Systems,NYSE,US
+MNST,Monster Beverage,NYSE,US
+MCO,Moody's Corporation,NYSE,US
+MS,Morgan Stanley,NYSE,US
+MOS,Mosaic Company (The),NYSE,US
+MSI,Motorola Solutions,NYSE,US
+MSCI,MSCI Inc.,NYSE,US
+NDAQ,"Nasdaq, Inc.",NYSE,US
+NTAP,NetApp,NYSE,US
+NFLX,Netflix,NYSE,US
+NEM,Newmont,NYSE,US
+NWSA,News Corp (Class A),NYSE,US
+NWS,News Corp (Class B),NYSE,US
+NEE,NextEra Energy,NYSE,US
+NKE,"Nike, Inc.",NYSE,US
+NI,NiSource,NYSE,US
+NDSN,Nordson Corporation,NYSE,US
+NSC,Norfolk Southern,NYSE,US
+NTRS,Northern Trust,NYSE,US
+NOC,Northrop Grumman,NYSE,US
+NCLH,Norwegian Cruise Line Holdings,NYSE,US
+NRG,NRG Energy,NYSE,US
+NUE,Nucor,NYSE,US
+NVDA,Nvidia,NYSE,US
+NVR,"NVR, Inc.",NYSE,US
+NXPI,NXP Semiconductors,NYSE,US
+ORLY,O’Reilly Automotive,NYSE,US
+OXY,Occidental Petroleum,NYSE,US
+ODFL,Old Dominion,NYSE,US
+OMC,Omnicom Group,NYSE,US
+ON,ON Semiconductor,NYSE,US
+OKE,Oneok,NYSE,US
+ORCL,Oracle Corporation,NYSE,US
+OTIS,Otis Worldwide,NYSE,US
+PCAR,Paccar,NYSE,US
+PKG,Packaging Corporation of America,NYSE,US
+PLTR,Palantir Technologies,NYSE,US
+PANW,Palo Alto Networks,NYSE,US
+PSKY,Paramount Skydance Corporation,NYSE,US
+PH,Parker Hannifin,NYSE,US
+PAYX,Paychex,NYSE,US
+PAYC,Paycom,NYSE,US
+PYPL,PayPal,NYSE,US
+PNR,Pentair,NYSE,US
+PEP,PepsiCo,NYSE,US
+PFE,Pfizer,NYSE,US
+PCG,PG&E Corporation,NYSE,US
+PM,Philip Morris International,NYSE,US
+PSX,Phillips 66,NYSE,US
+PNW,Pinnacle West Capital,NYSE,US
+PNC,PNC Financial Services,NYSE,US
+POOL,Pool Corporation,NYSE,US
+PPG,PPG Industries,NYSE,US
+PPL,PPL Corporation,NYSE,US
+PFG,Principal Financial Group,NYSE,US
+PG,Procter & Gamble,NYSE,US
+PGR,Progressive Corporation,NYSE,US
+PLD,Prologis,NYSE,US
+PRU,Prudential Financial,NYSE,US
+PEG,Public Service Enterprise Group,NYSE,US
+PTC,PTC Inc.,NYSE,US
+PSA,Public Storage,NYSE,US
+PHM,PulteGroup,NYSE,US
+PWR,Quanta Services,NYSE,US
+QCOM,Qualcomm,NYSE,US
+DGX,Quest Diagnostics,NYSE,US
+RL,Ralph Lauren Corporation,NYSE,US
+RJF,Raymond James Financial,NYSE,US
+RTX,RTX Corporation,NYSE,US
+O,Realty Income,NYSE,US
+REG,Regency Centers,NYSE,US
+REGN,Regeneron Pharmaceuticals,NYSE,US
+RF,Regions Financial Corporation,NYSE,US
+RSG,Republic Services,NYSE,US
+RMD,ResMed,NYSE,US
+RVTY,Revvity,NYSE,US
+ROK,Rockwell Automation,NYSE,US
+ROL,"Rollins, Inc.",NYSE,US
+ROP,Roper Technologies,NYSE,US
+ROST,Ross Stores,NYSE,US
+RCL,Royal Caribbean Group,NYSE,US
+SPGI,S&P Global,NYSE,US
+CRM,Salesforce,NYSE,US
+SBAC,SBA Communications,NYSE,US
+SLB,Schlumberger,NYSE,US
+STX,Seagate Technology,NYSE,US
+SRE,Sempra,NYSE,US
+NOW,ServiceNow,NYSE,US
+SHW,Sherwin-Williams,NYSE,US
+SPG,Simon Property Group,NYSE,US
+SWKS,Skyworks Solutions,NYSE,US
+SJM,J.M. Smucker Company (The),NYSE,US
+SW,Smurfit Westrock,NYSE,US
+SNA,Snap-on,NYSE,US
+SOLV,Solventum,NYSE,US
+SO,Southern Company,NYSE,US
+LUV,Southwest Airlines,NYSE,US
+SWK,Stanley Black & Decker,NYSE,US
+SBUX,Starbucks,NYSE,US
+STT,State Street Corporation,NYSE,US
+STLD,Steel Dynamics,NYSE,US
+STE,Steris,NYSE,US
+SYK,Stryker Corporation,NYSE,US
+SMCI,Supermicro,NYSE,US
+SYF,Synchrony Financial,NYSE,US
+SNPS,Synopsys,NYSE,US
+SYY,Sysco,NYSE,US
+TMUS,T-Mobile US,NYSE,US
+TROW,T. Rowe Price,NYSE,US
+TTWO,Take-Two Interactive,NYSE,US
+TPR,"Tapestry, Inc.",NYSE,US
+TRGP,Targa Resources,NYSE,US
+TGT,Target Corporation,NYSE,US
+TEL,TE Connectivity,NYSE,US
+TDY,Teledyne Technologies,NYSE,US
+TER,Teradyne,NYSE,US
+TSLA,"Tesla, Inc.",NYSE,US
+TXN,Texas Instruments,NYSE,US
+TPL,Texas Pacific Land Corporation,NYSE,US
+TXT,Textron,NYSE,US
+TMO,Thermo Fisher Scientific,NYSE,US
+TJX,TJX Companies,NYSE,US
+TKO,TKO Group Holdings,NYSE,US
+TTD,Trade Desk (The),NYSE,US
+TSCO,Tractor Supply,NYSE,US
+TT,Trane Technologies,NYSE,US
+TDG,TransDigm Group,NYSE,US
+TRV,Travelers Companies (The),NYSE,US
+TRMB,Trimble Inc.,NYSE,US
+TFC,Truist Financial,NYSE,US
+TYL,Tyler Technologies,NYSE,US
+TSN,Tyson Foods,NYSE,US
+USB,U.S. Bancorp,NYSE,US
+UBER,Uber,NYSE,US
+UDR,"UDR, Inc.",NYSE,US
+ULTA,Ulta Beauty,NYSE,US
+UNP,Union Pacific Corporation,NYSE,US
+UAL,United Airlines Holdings,NYSE,US
+UPS,United Parcel Service,NYSE,US
+URI,United Rentals,NYSE,US
+UNH,UnitedHealth Group,NYSE,US
+UHS,Universal Health Services,NYSE,US
+VLO,Valero Energy,NYSE,US
+VTR,Ventas,NYSE,US
+VLTO,Veralto,NYSE,US
+VRSN,Verisign,NYSE,US
+VRSK,Verisk Analytics,NYSE,US
+VZ,Verizon,NYSE,US
+VRTX,Vertex Pharmaceuticals,NYSE,US
+VTRS,Viatris,NYSE,US
+VICI,Vici Properties,NYSE,US
+V,Visa Inc.,NYSE,US
+VST,Vistra Corp.,NYSE,US
+VMC,Vulcan Materials Company,NYSE,US
+WRB,W. R. Berkley Corporation,NYSE,US
+GWW,W. W. Grainger,NYSE,US
+WAB,Wabtec,NYSE,US
+WBA,Walgreens Boots Alliance,NYSE,US
+WMT,Walmart,NYSE,US
+DIS,Walt Disney Company (The),NYSE,US
+WBD,Warner Bros. Discovery,NYSE,US
+WM,Waste Management,NYSE,US
+WAT,Waters Corporation,NYSE,US
+WEC,WEC Energy Group,NYSE,US
+WFC,Wells Fargo,NYSE,US
+WELL,Welltower,NYSE,US
+WST,West Pharmaceutical Services,NYSE,US
+WDC,Western Digital,NYSE,US
+WY,Weyerhaeuser,NYSE,US
+WSM,"Williams-Sonoma, Inc.",NYSE,US
+WMB,Williams Companies,NYSE,US
+WTW,Willis Towers Watson,NYSE,US
+WDAY,"Workday, Inc.",NYSE,US
+WYNN,Wynn Resorts,NYSE,US
+XEL,Xcel Energy,NYSE,US
+XYL,Xylem Inc.,NYSE,US
+YUM,Yum! Brands,NYSE,US
+ZBRA,Zebra Technologies,NYSE,US
+ZBH,Zimmer Biomet,NYSE,US
+ZTS,Zoetis,NYSE,US
+ASML,ASML,NASDAQ,US
+TSM,Taiwan Semiconductor,NYSE,US

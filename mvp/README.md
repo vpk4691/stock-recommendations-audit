@@ -24,6 +24,11 @@ This MVP ingests YouTube videos with available captions, extracts explicit buy/h
    cp config.example.json config.json
    ```
 5. Edit `mvp/config.json` with your YouTube video/channel URLs.
+6. Optional: if captions appear but download as empty, set:
+   ```json
+   "cookies_from_browser": "chrome"
+   ```
+   Supported values include `chrome`, `brave`, `edge`, and `firefox`.
 
 ## Run
 ```bash
@@ -43,4 +48,5 @@ python scripts/update_tickers.py
 ## Notes
 - Captions-only: videos without captions are skipped.
 - Month windows use a 30-day approximation.
+- `config.json` is ignored by git; keep any local-only settings there.
 - This report is informational and not financial advice.

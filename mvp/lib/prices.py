@@ -3,16 +3,31 @@ import time
 from typing import Dict, Optional
 
 import requests
+import yfinance as yf
 
 ALPHAVANTAGE_URL = "https://www.alphavantage.co/query"
 
 
-def _fetch_time_series(symbol: str, api_key: str) -> Dict[str, float]:
+def _fetch_yfinance(symbol: str) -> Dict[str, float]:
+    """Fetch full daily close history via yfinance (free, no key needed)."""
+    ticker = yf.Ticker(symbol)
+    hist = ticker.history(period="2y")
+    if hist.empty:
+        logging.warning("yfinance returned no data for %s", symbol)
+        return {}
+    data = {}
+    for date, row in hist.iterrows():
+        data[date.strftime("%Y-%m-%d")] = float(row["Close"])
+    return data
+
+
+def _fetch_alphavantage(symbol: str, api_key: str) -> Dict[str, float]:
+    """Fetch daily close from Alpha Vantage (premium: full history, free: ~100 days)."""
     params = {
-        "function": "TIME_SERIES_DAILY_ADJUSTED",
+        "function": "TIME_SERIES_DAILY",
         "symbol": symbol,
         "apikey": api_key,
-        "outputsize": "full",
+        "outputsize": "compact",
     }
     resp = requests.get(ALPHAVANTAGE_URL, params=params, timeout=30)
     resp.raise_for_status()
@@ -22,8 +37,12 @@ def _fetch_time_series(symbol: str, api_key: str) -> Dict[str, float]:
         raise RuntimeError(payload["Note"])
     if "Error Message" in payload:
         raise RuntimeError(payload["Error Message"])
+    if "Information" in payload:
+        raise RuntimeError(payload["Information"])
 
     series = payload.get("Time Series (Daily)", {})
+    if not series:
+        logging.warning("No price data returned for %s. API response keys: %s", symbol, list(payload.keys()))
     data = {}
     for date_str, values in series.items():
         close = values.get("5. adjusted close") or values.get("4. close")
@@ -64,10 +83,8 @@ def ensure_prices(conn, ticker_id: int, symbol: str, api_key: str, rate_limit_sl
         return
 
     logging.info("Fetching price history for %s", symbol)
-    data = _fetch_time_series(symbol, api_key)
-    _store_prices(conn, ticker_id, data, "alphavantage")
-    # Alpha Vantage free tier limit ~5 requests/minute
-    time.sleep(rate_limit_sleep)
+    data = _fetch_yfinance(symbol)
+    _store_prices(conn, ticker_id, data, "yfinance")
 
 
 def ensure_benchmark(conn, benchmark: str, api_key: str, rate_limit_sleep: int = 12):
@@ -79,9 +96,8 @@ def ensure_benchmark(conn, benchmark: str, api_key: str, rate_limit_sleep: int =
         return
 
     logging.info("Fetching benchmark history for %s", benchmark)
-    data = _fetch_time_series(benchmark, api_key)
-    _store_benchmark(conn, benchmark, data, "alphavantage")
-    time.sleep(rate_limit_sleep)
+    data = _fetch_yfinance(benchmark)
+    _store_benchmark(conn, benchmark, data, "yfinance")
 
 
 def _get_price_on_or_before(conn, table: str, key_field: str, key_value: str, date: str) -> Optional[float]:

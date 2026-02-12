@@ -10,6 +10,7 @@
   "max_videos_per_channel": 50,
   "language": "en",
   "use_auto_captions": true,
+  "cookies_from_browser": "",
   "benchmark_symbol": "SPY",
   "output_dir": "reports",
   "database_path": "mvp.sqlite"

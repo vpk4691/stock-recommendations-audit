@@ -1,7 +1,13 @@
 import re
 from typing import List, Dict
 
-TIME_RE = re.compile(r"(\d{2}:\d{2}:\d{2}[\\.,]\d{3})\\s*-->\\s*(\\d{2}:\\d{2}:\\d{2}[\\.,]\\d{3})")
+TIME_RE = re.compile(r"(\d{2}:\d{2}:\d{2}[.,]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[.,]\d{3})")
+VTT_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _strip_vtt_tags(text: str) -> str:
+    """Remove inline VTT tags like <c>, </c>, <00:03:14.959>, etc."""
+    return VTT_TAG_RE.sub("", text).strip()
 
 
 def _to_ms(ts: str) -> int:
@@ -36,7 +42,7 @@ def parse_vtt(text: str) -> List[Dict]:
             while i < len(lines) and lines[i].strip() != "":
                 text_lines.append(lines[i].strip())
                 i += 1
-            caption_text = " ".join(text_lines).strip()
+            caption_text = _strip_vtt_tags(" ".join(text_lines)).strip()
             if caption_text:
                 segments.append(
                     {

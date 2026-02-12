@@ -21,6 +21,13 @@ GENERIC_WORDS = {
     "the",
 }
 
+# Common aliases for companies whose official names differ from colloquial usage
+ALIASES = {
+    "google": "GOOGL",
+    "facebook": "META",
+    "aws": "AMZN",
+}
+
 
 class TickerUniverse:
     def __init__(self, tickers: List[dict]):
@@ -42,6 +49,12 @@ class TickerUniverse:
                 continue
             first_word = words[0]
             self.word_index.setdefault(first_word, []).append((name_norm, t["symbol"]))
+
+        # Add common aliases
+        for alias, symbol in ALIASES.items():
+            if symbol in self.symbols:
+                self.name_index[alias] = symbol
+                self.word_index.setdefault(alias, []).append((alias, symbol))
 
 
 
@@ -80,13 +93,14 @@ def find_tickers_in_text(text: str, universe: TickerUniverse) -> List[Tuple[str,
         if sym in universe.symbols:
             results.append((sym, sym))
 
-    # Company name matches
+    # Company name matches (use word-boundary regex to avoid substring false positives)
     words = set(text_norm.split())
     for word in words:
         if word not in universe.word_index:
             continue
         for name_norm, symbol in universe.word_index[word]:
-            if name_norm in text_norm:
+            pattern = r"\b" + re.escape(name_norm) + r"\b"
+            if re.search(pattern, text_norm):
                 results.append((name_norm, symbol))
 
     # De-duplicate

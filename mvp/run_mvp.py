@@ -140,6 +140,10 @@ def main():
 
     config = load_config(config_path)
 
+    cookies_from_browser = config.get("cookies_from_browser") or None
+    if isinstance(cookies_from_browser, str):
+        cookies_from_browser = (cookies_from_browser,)
+
     api_key = os.getenv("ALPHAVANTAGE_API_KEY")
     if not api_key:
         raise SystemExit("Missing ALPHAVANTAGE_API_KEY environment variable")
@@ -163,6 +167,7 @@ def main():
         config.get("youtube_video_urls", []),
         config.get("youtube_channel_urls", []),
         config.get("max_videos_per_channel", 50),
+        cookies_from_browser=cookies_from_browser,
     )
 
     analysis_windows = config.get("analysis_windows_months", [6, 12])
@@ -180,7 +185,7 @@ def main():
 
     for url in urls:
         try:
-            info = fetch_video_info(url)
+            info = fetch_video_info(url, cookies_from_browser=cookies_from_browser)
         except Exception as exc:
             logging.warning("Failed to fetch video info for %s: %s", url, exc)
             continue
@@ -195,6 +200,8 @@ def main():
             continue
 
         if published_date < earliest_date:
+            logging.info("Skipping %s — published %s, before cutoff %s", url, published_date, earliest_date)
+            coverage["videos_skipped"] += 1
             continue
 
         channel_url = info.get("channel_url") or info.get("uploader_url") or ""
@@ -206,6 +213,7 @@ def main():
                 info,
                 config.get("language", "en"),
                 config.get("use_auto_captions", True),
+                cookies_from_browser=cookies_from_browser,
             )
         except Exception as exc:
             logging.warning("Caption fetch failed for %s: %s", url, exc)
