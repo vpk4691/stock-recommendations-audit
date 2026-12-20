@@ -8,6 +8,9 @@ import requests
 from yt_dlp import YoutubeDL
 
 
+CAPTION_REQUEST_TIMEOUT_SECONDS = 30
+
+
 def _ydl(options: Dict | None = None, cookies_from_browser: Optional[object] = None) -> YoutubeDL:
     base = {
         "quiet": True,
@@ -116,8 +119,21 @@ def _source_url(info: Dict) -> str:
     return ""
 
 
+def _first_subtitle_file(directory: str, langs: List[str]) -> Optional[Path]:
+    """Pick the downloaded subtitle for the earliest requested language.
+
+    yt-dlp names files <id>.<lang>.vtt; filesystem order is not deterministic.
+    """
+    for lang in langs:
+        matches = sorted(Path(directory).glob(f"*.{lang}.vtt"))
+        if matches:
+            return matches[0]
+    remaining = sorted(Path(directory).rglob("*.vtt"))
+    return remaining[0] if remaining else None
+
+
 def _download_captions_fallback(
-    info: Dict, language: str, cookies_from_browser: Optional[object]
+    info: Dict, language: str, use_auto: bool, cookies_from_browser: Optional[object]
 ) -> str:
     source_url = _source_url(info)
     if not source_url:
@@ -134,7 +150,7 @@ def _download_captions_fallback(
             "quiet": True,
             "skip_download": True,
             "writesubtitles": True,
-            "writeautomaticsub": True,
+            "writeautomaticsub": use_auto,
             "subtitleslangs": langs,
             "subtitlesformat": "vtt",
             "outtmpl": os.path.join(tmpdir, "%(id)s.%(ext)s"),
@@ -152,14 +168,15 @@ def _download_captions_fallback(
             logging.warning("Fallback subtitle download failed: %s", exc)
             return ""
 
-        for path in Path(tmpdir).rglob("*.vtt"):
-            try:
-                return path.read_text()
-            except Exception as exc:
-                logging.warning("Failed to read subtitle file %s: %s", path, exc)
-                return ""
-
-    return ""
+        path = _first_subtitle_file(tmpdir, langs)
+        if path is None:
+            logging.info("Fallback subtitle download produced no VTT file.")
+            return ""
+        try:
+            return path.read_text()
+        except Exception as exc:
+            logging.warning("Failed to read subtitle file %s: %s", path, exc)
+            return ""
 
 
 def fetch_caption_text(
@@ -182,7 +199,7 @@ def fetch_caption_text(
             ", ".join(sorted(subtitles.keys()))[:200],
             ", ".join(sorted(automatic.keys()))[:200],
         )
-        return _download_captions_fallback(info, language, cookies_from_browser)
+        return _download_captions_fallback(info, language, use_auto, cookies_from_browser)
 
     # Prefer VTT, fallback to SRT.
     chosen = None
@@ -201,9 +218,19 @@ def fetch_caption_text(
     if not url:
         return ""
 
-    resp = requests.get(url, timeout=30)
-    resp.raise_for_status()
+    try:
+        resp = requests.get(url, timeout=CAPTION_REQUEST_TIMEOUT_SECONDS)
+        resp.raise_for_status()
+    except requests.RequestException as exc:
+        # The signed caption URL is not logged; the status code is enough to diagnose.
+        status = getattr(exc.response, "status_code", None)
+        logging.warning(
+            "Direct caption download failed (%s, HTTP status %s); attempting yt-dlp fallback.",
+            type(exc).__name__,
+            status,
+        )
+        return _download_captions_fallback(info, language, use_auto, cookies_from_browser)
     if not resp.text.strip():
         logging.info("Caption URL returned empty body; attempting yt-dlp fallback.")
-        return _download_captions_fallback(info, language, cookies_from_browser)
+        return _download_captions_fallback(info, language, use_auto, cookies_from_browser)
     return resp.text
