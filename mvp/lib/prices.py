@@ -1,7 +1,8 @@
 import datetime as dt
 import logging
+import math
 from dataclasses import dataclass
-from typing import Optional
+from typing import List, Optional, Tuple
 
 import yfinance as yf
 
@@ -16,19 +17,38 @@ class PricePoint:
     close: float
 
 
-def _fetch_yfinance(symbol: str):
+def yfinance_symbol(symbol: str) -> str:
+    """Map a listing symbol to Yahoo's form: share classes use '-' (BRK.B -> BRK-B)."""
+    return symbol.replace(".", "-")
+
+
+def history_to_rows(history) -> List[Tuple[str, float]]:
+    """Convert a yfinance history frame to (ISO date, close) rows, skipping unusable closes.
+
+    SQLite stores NaN as NULL, so a NaN close must never reach the cache.
+    """
+    rows = []
+    for index, row in history.iterrows():
+        try:
+            close = float(row.get("Close"))
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(close):
+            continue
+        rows.append((index.date().isoformat(), close))
+    return rows
+
+
+def _fetch_yfinance(symbol: str) -> List[Tuple[str, float]]:
     try:
-        history = yf.Ticker(symbol).history(period="2y", auto_adjust=True)
+        history = yf.Ticker(yfinance_symbol(symbol)).history(period="2y", auto_adjust=True)
     except Exception as exc:
         logging.warning("Failed to fetch %s market data: %s", symbol, exc)
         return []
 
-    rows = []
-    for index, row in history.iterrows():
-        close = row.get("Close")
-        if close is None:
-            continue
-        rows.append((index.date().isoformat(), float(close)))
+    rows = history_to_rows(history)
+    if not rows:
+        logging.warning("No usable market data returned for %s", symbol)
     return rows
 
 
@@ -108,7 +128,7 @@ def _get_price_on_or_after(
         f"""
         SELECT date, close
         FROM {table}
-        WHERE {key_column} = ? AND date >= ?
+        WHERE {key_column} = ? AND date >= ? AND close IS NOT NULL
         ORDER BY date ASC
         LIMIT 1
         """,

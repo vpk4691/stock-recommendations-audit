@@ -4,7 +4,7 @@ import datetime as dt
 import json
 import logging
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 from lib import db
 from lib.captions import parse_vtt
@@ -271,6 +271,83 @@ def evaluate_recommendation(conn, rec, benchmark_symbol: str, horizon: int, toda
     return row
 
 
+def tickers_with_recommendations(conn) -> List[Tuple[int, str]]:
+    """Return every ticker referenced by a stored recommendation.
+
+    Evaluation covers all stored recommendations, including those from earlier
+    runs, so price refreshes must cover the same set or old calls would be
+    scored against a stale cache.
+    """
+    return [
+        (row["id"], row["symbol"])
+        for row in conn.execute(
+            """
+            SELECT DISTINCT t.id, t.symbol
+            FROM entities e
+            JOIN tickers t ON t.id = e.resolved_ticker_id
+            ORDER BY t.symbol
+            """
+        )
+    ]
+
+
+def evaluate_and_store_returns(
+    conn, benchmark_symbol: str, horizons: List[int], today: dt.date
+) -> List[Dict]:
+    """Evaluate every stored recommendation and rebuild the derived returns table.
+
+    Returns are derived data. Rebuilding them each run keeps incremental runs
+    (without --reset) from accumulating duplicate rows that creator scores would
+    count more than once.
+    """
+    conn.execute("DELETE FROM returns")
+    recommendations = conn.execute(
+        """
+        SELECT r.id, r.action, r.snippet, r.start_ms, r.end_ms, r.confidence,
+               v.published_at, v.title, v.youtube_id,
+               c.name AS creator_name,
+               e.raw_mention, t.id AS ticker_id, t.symbol
+        FROM recommendations r
+        JOIN videos v ON v.id = r.video_id
+        JOIN creators c ON c.id = r.creator_id
+        JOIN entities e ON e.recommendation_id = r.id
+        JOIN tickers t ON t.id = e.resolved_ticker_id
+        ORDER BY v.published_at, r.start_ms
+        """
+    ).fetchall()
+
+    evaluation_rows = []
+    for recommendation in recommendations:
+        for horizon in horizons:
+            row = evaluate_recommendation(
+                conn, recommendation, benchmark_symbol, horizon, today
+            )
+            evaluation_rows.append(row)
+            if row["evaluation_status"] != "completed":
+                continue
+            conn.execute(
+                """
+                INSERT INTO returns
+                (recommendation_id, horizon_days, entry_date, entry_price, exit_date,
+                 exit_price, stock_return, benchmark_return, alpha)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    recommendation["id"],
+                    horizon,
+                    row["entry_date"],
+                    row["entry_price"],
+                    row["exit_date"],
+                    row["exit_price"],
+                    row["stock_return"],
+                    row["benchmark_return"],
+                    row["alpha"],
+                ),
+            )
+    conn.commit()
+    return evaluation_rows
+
+
 def _published_date(info, url: str):
     if info.get("upload_date"):
         return parse_yt_date(info["upload_date"])
@@ -330,7 +407,6 @@ def main():
         "pending_horizons": 0,
         "missing_data_horizons": 0,
     }
-    tickers_needed = set()
 
     for url in urls:
         try:
@@ -395,65 +471,20 @@ def main():
                 conn, video_id, creator_id, recommendation
             )
             insert_entity(conn, recommendation_id, recommendation, ticker_id)
-            tickers_needed.add(recommendation["symbol"])
 
         coverage["videos_processed"] += 1
         coverage["recommendations_total"] += len(recommendations)
 
     benchmark_symbol = config.get("benchmark_symbol", "SPY")
     ensure_benchmark_prices(conn, benchmark_symbol)
-    for symbol in sorted(tickers_needed):
-        ticker_id = db.get_ticker_id(conn, symbol)
-        if ticker_id:
-            ensure_prices(conn, ticker_id, symbol)
-
-    rec_rows = conn.execute(
-        """
-        SELECT r.id, r.action, r.snippet, r.start_ms, r.end_ms, r.confidence,
-               v.published_at, v.title, v.youtube_id,
-               c.name AS creator_name,
-               e.raw_mention, t.id AS ticker_id, t.symbol
-        FROM recommendations r
-        JOIN videos v ON v.id = r.video_id
-        JOIN creators c ON c.id = r.creator_id
-        JOIN entities e ON e.recommendation_id = r.id
-        JOIN tickers t ON t.id = e.resolved_ticker_id
-        ORDER BY v.published_at, r.start_ms
-        """
-    ).fetchall()
+    for ticker_id, symbol in tickers_with_recommendations(conn):
+        ensure_prices(conn, ticker_id, symbol)
 
     horizons = config.get("horizons_days", [30, 90, 180, 365])
-    evaluation_rows = []
     today = dt.date.today()
-    for recommendation in rec_rows:
-        for horizon in horizons:
-            row = evaluate_recommendation(
-                conn, recommendation, benchmark_symbol, horizon, today
-            )
-            evaluation_rows.append(row)
-            coverage[f"{row['evaluation_status']}_horizons"] += 1
-            if row["evaluation_status"] != "completed":
-                continue
-            conn.execute(
-                """
-                INSERT INTO returns
-                (recommendation_id, horizon_days, entry_date, entry_price, exit_date,
-                 exit_price, stock_return, benchmark_return, alpha)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    recommendation["id"],
-                    horizon,
-                    row["entry_date"],
-                    row["entry_price"],
-                    row["exit_date"],
-                    row["exit_price"],
-                    row["stock_return"],
-                    row["benchmark_return"],
-                    row["alpha"],
-                ),
-            )
-    conn.commit()
+    evaluation_rows = evaluate_and_store_returns(conn, benchmark_symbol, horizons, today)
+    for row in evaluation_rows:
+        coverage[f"{row['evaluation_status']}_horizons"] += 1
 
     conn.execute("DELETE FROM creator_scores")
     conn.commit()
