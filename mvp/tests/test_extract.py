@@ -170,5 +170,58 @@ class EntityResolutionTests(unittest.TestCase):
         )
 
 
+class PrecisionGuardTests(unittest.TestCase):
+    """Everyday speech that previously produced false calls, plus true-call controls."""
+
+    def setUp(self):
+        names = {
+            "AAPL": "Apple Inc.",
+            "BBY": "Best Buy",
+            "MSFT": "Microsoft",
+            "NVDA": "Nvidia",
+            "PLTR": "Palantir Technologies",
+            "TGT": "Target Corporation",
+            "TSLA": "Tesla, Inc.",
+        }
+        self.universe = TickerUniverse(
+            [
+                {"symbol": symbol, "name": name, "exchange": "", "market": "US"}
+                for symbol, name in names.items()
+            ]
+        )
+
+    def test_everyday_phrases_are_not_calls(self):
+        phrases = [
+            "Hold on, let me pull up the Apple chart.",
+            "Okay. Keep an eye on Nvidia next week.",
+            "Keep in mind Apple reports next week.",
+            "I keep hearing about Palantir everywhere.",
+            "I think Nvidia held up well.",
+            "I put my Tesla order on hold.",
+            "I think Best Buy is overvalued here.",
+            "I think the sell-off in Nvidia is overdone.",
+            "Sell-side analysts love Microsoft.",
+            "I'm a buy-and-hold investor in Apple.",
+            "My price target is high. I would buy more index funds.",
+            "I'm buying the dip in bonds. Tesla is way overvalued.",
+        ]
+        for phrase in phrases:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(calls(phrase, self.universe), [])
+
+    def test_true_calls_survive_the_guards(self):
+        cases = {
+            "I'm holding on to my Apple shares.": [("hold", "AAPL")],
+            "I would keep Nvidia for the long run.": [("hold", "NVDA")],
+            "Hold Palantir.": [("hold", "PLTR")],
+            "I'd buy Target at this price.": [("buy", "TGT")],
+            "I sold Microsoft last week.": [("sell", "MSFT")],
+            "The stock fell to $4.50, so I bought Tesla.": [("buy", "TSLA")],
+        }
+        for phrase, expected in cases.items():
+            with self.subTest(phrase=phrase):
+                self.assertEqual(calls(phrase, self.universe), expected)
+
+
 if __name__ == "__main__":
     unittest.main()

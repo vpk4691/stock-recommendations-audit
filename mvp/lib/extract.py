@@ -7,20 +7,42 @@ from .tickers import TickerUniverse, find_tickers_in_text, mention_pattern
 
 MAX_ACTION_ENTITY_DISTANCE = 90
 
+# Hyphenated compounds are not calls: "sell-off", "sell-side", "buy-and-hold".
+ACTION_PREFIX = r"(?<!-)\b"
+ACTION_SUFFIX = r"\b(?!-)"
+# Filler idioms that are not holding calls: "hold on, let me...", "hold up",
+# "put it on hold". "hold on to" is a real holding call and stays matched.
+HOLD_VERB = r"(?<!\bon\s)hold(?:ing)?(?!\s+(?:on|up)\b(?!\s+to\b))"
+# "keep an eye on", "keep in mind", "keep track", "keep up", "keep hearing".
+KEEP_VERB = (
+    r"keep(?:ing)?"
+    r"(?!\s+(?:an?\s+eye|(?:(?:that|this|it)\s+)?in\s+mind|track|tabs|up)\b)"
+    r"(?!\s+\w+ing\b)"
+)
+
 ACTION_PATTERNS = {
     "buy": re.compile(
-        r"\b(?:buy|bought|buying|accumulate(?:d|s|ing)?|invest(?:ed|s|ing)?(?:\s+in)?|recommend(?:ed|s|ing)?|suggest(?:ed|s|ing)?|bullish(?:\s+on)?)\b",
+        ACTION_PREFIX
+        + r"(?:buy|bought|buying|accumulate(?:d|s|ing)?|invest(?:ed|s|ing)?(?:\s+in)?|recommend(?:ed|s|ing)?|suggest(?:ed|s|ing)?|bullish(?:\s+on)?)"
+        + ACTION_SUFFIX,
         re.IGNORECASE,
     ),
     "hold": re.compile(
-        r"\b(?:hold|holding|held|keep|keeping|retain(?:ed|s|ing)?)\b",
+        ACTION_PREFIX
+        + rf"(?:{HOLD_VERB}|held(?!\s+up\b)|{KEEP_VERB}|retain(?:ed|s|ing)?)"
+        + ACTION_SUFFIX,
         re.IGNORECASE,
     ),
     "sell": re.compile(
-        r"\b(?:sell|sold|selling|exit(?:ed|s|ing)?|avoid(?:ed|s|ing)?|bearish(?:\s+on)?|dump(?:ed|s|ing)?)\b",
+        ACTION_PREFIX
+        + r"(?:sell|sold|selling|exit(?:ed|s|ing)?|avoid(?:ed|s|ing)?|bearish(?:\s+on)?|dump(?:ed|s|ing)?)"
+        + ACTION_SUFFIX,
         re.IGNORECASE,
     ),
 }
+
+# Sentence-ending punctuation; "4.50" is not a boundary.
+SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
 
 NEGATED_OR_HYPOTHETICAL_RE = re.compile(
     r"(?:\b(?:not|never|no|don't|dont|won't|wont|wouldn't|wouldnt|didn't|didnt|can't|cant)\b|"
@@ -166,6 +188,17 @@ def _span_distance(left: Span, right: Span) -> int:
     return 0
 
 
+def _spans_overlap(left: Span, right: Span) -> bool:
+    return left.start < right.end and right.start < left.end
+
+
+def _in_same_sentence(text: str, left: Span, right: Span) -> bool:
+    if _spans_overlap(left, right):
+        return True
+    earlier, later = sorted((left, right), key=lambda span: span.start)
+    return SENTENCE_END_RE.search(text, earlier.end, later.start) is None
+
+
 def _timestamp_for_position(positions, position: int):
     for start, end, segment in positions:
         if start <= position <= end:
@@ -214,8 +247,13 @@ def extract_recommendations(
     segments: List[Dict], universe: TickerUniverse
 ) -> Tuple[List[Dict], List[Dict]]:
     text, positions = _build_transcript(segments)
-    actions = _find_actions(text)
     entities = _find_entities(text, universe)
+    # An action word inside a company name is part of the name: "Best Buy".
+    actions = [
+        action
+        for action in _find_actions(text)
+        if not any(_spans_overlap(action.span, entity.span) for entity in entities)
+    ]
 
     candidates = []
     for action in actions:
@@ -223,6 +261,7 @@ def extract_recommendations(
             entity
             for entity in entities
             if _span_distance(action.span, entity.span) <= MAX_ACTION_ENTITY_DISTANCE
+            and _in_same_sentence(text, action.span, entity.span)
         ]
         if not nearby:
             continue
