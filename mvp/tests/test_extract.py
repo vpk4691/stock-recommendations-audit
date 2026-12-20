@@ -104,5 +104,71 @@ class RecommendationExtractionTests(unittest.TestCase):
         self.assertEqual(conflicts[0]["actions"], ["buy", "sell"])
 
 
+def calls(text, universe):
+    recommendations, _ = extract_recommendations([segment(text)], universe)
+    return [(item["action"], item["symbol"]) for item in recommendations]
+
+
+class EntityResolutionTests(unittest.TestCase):
+    """Names and symbols as they appear in data/tickers_us.csv."""
+
+    def setUp(self):
+        names = {
+            "A": "Agilent Technologies",
+            "JNJ": "Johnson & Johnson",
+            "KO": "Coca-Cola Company (The)",
+            "LOW": "Lowe's",
+            "MCD": "McDonald's",
+            "NVDA": "Nvidia",
+            "O": "Realty Income",
+            "ORLY": "O’Reilly Automotive",
+            "PG": "Procter & Gamble",
+            "T": "AT&T",
+            "TMUS": "T-Mobile US",
+        }
+        self.universe = TickerUniverse(
+            [
+                {"symbol": symbol, "name": name, "exchange": "", "market": "US"}
+                for symbol, name in names.items()
+            ]
+        )
+
+    def test_company_names_containing_punctuation_resolve(self):
+        cases = {
+            "McDonald's": "MCD",
+            "McDonald’s": "MCD",
+            "Coca-Cola": "KO",
+            "Procter & Gamble": "PG",
+            "Johnson & Johnson": "JNJ",
+            "AT&T": "T",
+            "Lowe's": "LOW",
+        }
+        for spoken, symbol in cases.items():
+            with self.subTest(spoken=spoken):
+                self.assertEqual(
+                    calls(f"I am buying {spoken} right now.", self.universe),
+                    [("buy", symbol)],
+                )
+
+    def test_symbol_fragments_inside_other_names_are_not_tickers(self):
+        self.assertEqual(calls("I am buying T-Mobile right now.", self.universe), [])
+        self.assertEqual(calls("I am buying O'Reilly right now.", self.universe), [])
+
+    def test_one_letter_words_are_not_ticker_mentions(self):
+        self.assertEqual(
+            calls("I bought a house. A lot of people asked me about it.", self.universe),
+            [],
+        )
+
+    def test_name_initials_require_punctuation_in_the_text(self):
+        self.assertEqual(calls("I bought my phone at T-Mobile.", self.universe), [])
+
+    def test_bare_symbols_and_possessives_still_resolve(self):
+        self.assertEqual(calls("I am buying NVDA today.", self.universe), [("buy", "NVDA")])
+        self.assertEqual(
+            calls("I bought NVDA's dip yesterday.", self.universe), [("buy", "NVDA")]
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

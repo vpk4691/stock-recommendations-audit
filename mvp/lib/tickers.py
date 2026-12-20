@@ -6,6 +6,28 @@ from typing import List, Tuple
 from .utils import normalize_text
 
 
+# One-letter symbols collide with ordinary words ("A lot of people"), so a bare
+# symbol needs at least two letters to count as a ticker mention.
+MIN_BARE_SYMBOL_LENGTH = 2
+MAX_BARE_SYMBOL_LENGTH = 5
+# A capital-letter token glued to "-", "&" or an apostrophe belongs to another word
+# (T-Mobile, AT&T, O'Reilly). A trailing apostrophe stays allowed for possessives
+# such as "NVDA's".
+SYMBOL_PREFIX = r"(?<![\w&'’-])"
+SYMBOL_SUFFIX = r"(?![\w&-])"
+BARE_SYMBOL_RE = re.compile(
+    SYMBOL_PREFIX
+    + rf"[A-Z]{{{MIN_BARE_SYMBOL_LENGTH},{MAX_BARE_SYMBOL_LENGTH}}}"
+    + SYMBOL_SUFFIX
+)
+# Between multi-letter name words any punctuation or spacing is accepted
+# ("Coca-Cola", "Procter & Gamble").
+NAME_WORD_SEPARATOR = r"[^a-z0-9]+"
+# One-letter name words only exist because punctuation split the name
+# ("McDonald's", "AT&T", "A. O. Smith"), so the text must have punctuation there
+# too; otherwise "at T-Mobile" would read as AT&T.
+NAME_INITIAL_SEPARATOR = r"\s*[^\w\s]+\s*"
+
 GENERIC_WORDS = {
     "inc",
     "incorporated",
@@ -61,6 +83,27 @@ class TickerUniverse:
                 self.word_index.setdefault(alias, []).append((alias, symbol))
 
 
+def _name_pattern(normalized_name: str) -> re.Pattern:
+    words = normalized_name.split()
+    parts = [re.escape(words[0])]
+    for previous_word, word in zip(words, words[1:]):
+        is_initial = len(previous_word) == 1 or len(word) == 1
+        separator = NAME_INITIAL_SEPARATOR if is_initial else NAME_WORD_SEPARATOR
+        parts.append(separator + re.escape(word))
+    return re.compile(r"\b" + "".join(parts) + r"\b", re.IGNORECASE)
+
+
+def mention_pattern(raw: str, symbol: str) -> re.Pattern:
+    """Return a regex that locates a find_tickers_in_text match in the original text.
+
+    Names are found in normalized text, where punctuation became spaces, so the
+    pattern must accept that punctuation back ("mcdonald s" -> "McDonald's").
+    """
+    if raw == symbol:
+        return re.compile(SYMBOL_PREFIX + re.escape(symbol) + SYMBOL_SUFFIX)
+    return _name_pattern(raw)
+
+
 def normalize_company_name(name: str) -> str:
     text = normalize_text(name)
     words = [word for word in text.split() if word not in GENERIC_WORDS]
@@ -92,7 +135,7 @@ def find_tickers_in_text(
     results = []
     normalized_text = normalize_text(text)
 
-    for symbol in re.findall(r"\b[A-Z]{1,5}\b", text):
+    for symbol in BARE_SYMBOL_RE.findall(text):
         if symbol in universe.symbols:
             results.append((symbol, symbol))
 

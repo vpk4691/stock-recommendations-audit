@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
-from .tickers import TickerUniverse, find_tickers_in_text
+from .tickers import TickerUniverse, find_tickers_in_text, mention_pattern
 
 
 MAX_ACTION_ENTITY_DISTANCE = 90
@@ -153,9 +153,7 @@ def _find_actions(text: str) -> List[ActionMention]:
 def _find_entities(text: str, universe: TickerUniverse) -> List[EntityMention]:
     entities = []
     for raw, symbol in find_tickers_in_text(text, universe):
-        flags = 0 if raw == symbol else re.IGNORECASE
-        pattern = re.compile(r"\b" + re.escape(raw) + r"\b", flags)
-        for match in pattern.finditer(text):
+        for match in mention_pattern(raw, symbol).finditer(text):
             entities.append(EntityMention(raw, symbol, Span(match.start(), match.end())))
     return sorted(entities, key=lambda item: item.span.start)
 
