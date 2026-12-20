@@ -1,8 +1,32 @@
+import csv
 import tempfile
 import unittest
 from pathlib import Path
 
-from lib.report import write_report
+from lib.report import write_csv, write_report
+
+
+class CsvSafetyTests(unittest.TestCase):
+    def test_untrusted_text_cannot_become_a_spreadsheet_formula(self):
+        row = {
+            "creator": "@creator",
+            "video_title": '=HYPERLINK("https://example.test","Click")',
+            "snippet": "+cmd",
+            "alpha": -0.26,
+            "action": "buy",
+        }
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "recommendations.csv"
+            write_csv(str(path), [row])
+            with path.open(newline="", encoding="utf-8") as file:
+                written = next(csv.DictReader(file))
+
+        self.assertEqual(written["creator"], "'@creator")
+        self.assertEqual(written["video_title"], '\'=HYPERLINK("https://example.test","Click")')
+        self.assertEqual(written["snippet"], "'+cmd")
+        self.assertEqual(written["alpha"], "-0.26")
+        self.assertEqual(written["action"], "buy")
 
 
 class ReportSafetyTests(unittest.TestCase):

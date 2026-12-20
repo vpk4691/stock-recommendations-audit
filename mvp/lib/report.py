@@ -30,6 +30,17 @@ CSV_FIELDS = [
     "timestamp",
 ]
 
+# Spreadsheet apps run a cell that starts with one of these as a formula.
+FORMULA_TRIGGER_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+# Fields copied from YouTube. Numeric fields are left alone so negative values stay numbers.
+UNTRUSTED_TEXT_FIELDS = ("creator", "video_title", "snippet")
+
+
+def _neutralize_formula(value):
+    if isinstance(value, str) and value.startswith(FORMULA_TRIGGER_PREFIXES):
+        return "'" + value
+    return value
+
 
 def _escape(value) -> str:
     return html.escape("" if value is None else str(value), quote=True)
@@ -52,7 +63,12 @@ def write_csv(path: str, rows: List[Dict]):
     with open(path, "w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=CSV_FIELDS, extrasaction="ignore")
         writer.writeheader()
-        writer.writerows(rows)
+        for row in rows:
+            safe_row = dict(row)
+            for field in UNTRUSTED_TEXT_FIELDS:
+                if field in safe_row:
+                    safe_row[field] = _neutralize_formula(safe_row[field])
+            writer.writerow(safe_row)
 
 
 def _creator_block(creator: Dict) -> str:
