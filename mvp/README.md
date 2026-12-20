@@ -52,6 +52,8 @@ Outputs:
 - `reports/report.html`
 - `reports/recommendations.csv`
 
+Without `--reset`, recommendations stored by earlier runs are kept and re-scored with refreshed prices; the derived returns and creator scores are rebuilt on every run.
+
 No market-data API key is required for normal runs. Historical prices currently come from the free, unofficial Yahoo Finance interface through `yfinance`; failures are surfaced as `missing_data` rather than silently using stale prices.
 
 ## Result Statuses
@@ -68,11 +70,11 @@ No market-data API key is required for normal runs. Historical prices currently 
 python -m unittest discover -s tests -v
 ```
 
-The regression suite covers rolling YouTube captions, negated and hypothetical language, contradictory calls, sell-direction scoring, market-session selection, pending horizons, and HTML escaping.
+The regression suite covers rolling YouTube captions, negated and hypothetical language, everyday phrases that are not calls ("hold on", "keep an eye on", "Best Buy", "sell-off"), contradictory calls, company names with punctuation, ticker fragments inside other words, sell-direction scoring, market-session selection, pending horizons, repeated runs without double counting, caption-download fallback, HTML escaping, and CSV formula neutralization.
 
 ## Ticker Universe
 
-A US ticker snapshot is included at `data/tickers_us.csv`. Refreshing that snapshot remains an optional Alpha Vantage operation:
+`data/tickers_us.csv` is a curated snapshot of S&P 500 constituents (505 symbols). Only companies in this file can be detected. Refreshing it is an optional Alpha Vantage operation:
 
 ```bash
 export ALPHAVANTAGE_API_KEY="YOUR_KEY"
@@ -81,10 +83,15 @@ python scripts/update_tickers.py
 
 The key is read only from the environment. Never place it in `config.json` or any tracked file.
 
+Caution: the script replaces the curated snapshot with every active US-listed stock and ETF. Many of those symbols and names are ordinary words, so extraction precision drops sharply. Review the result before using it.
+
 ## Known MVP Limits
 
 - English, YouTube, US equities, and SPY only.
 - Heuristic caption extraction can miss implicit recommendations, pronouns, and caption misspellings.
+- Companies are matched by their full listed name or symbol. Common short names such as Alphabet, Meta, Berkshire, JPMorgan, T-Mobile and O'Reilly are not recognized yet.
+- One-letter symbols (for example F, T, V) are never matched as bare words because they collide with ordinary text; those companies are found by name only.
+- The universe is today's S&P 500, so calls on companies that later left the index are invisible (survivorship bias).
 - Channel-scale ingestion depends on YouTube and `yt-dlp` behavior and can require fresh browser cookies.
 - Month windows use a 30-day approximation.
 - `yfinance` is suitable for a no-cost personal MVP, not a public production SLA. A licensed market-data provider is required before public launch.
