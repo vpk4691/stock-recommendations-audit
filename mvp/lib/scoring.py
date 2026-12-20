@@ -1,45 +1,54 @@
 import datetime as dt
-from typing import Dict, List
-
-CATEGORY_THRESHOLDS = [
-    (0.10, "Excellent"),
-    (0.02, "Good"),
-    (-0.02, "Bad"),
-    (float("-inf"), "Very Poor"),
-]
+from collections import Counter
 
 
 def add_days(date_str: str, days: int) -> str:
-    date = dt.datetime.strptime(date_str, "%Y-%m-%d").date()
-    return (date + dt.timedelta(days=days)).strftime("%Y-%m-%d")
+    date = dt.date.fromisoformat(date_str)
+    return (date + dt.timedelta(days=days)).isoformat()
+
+
+def horizon_is_mature(recommendation_date: dt.date, horizon_days: int, today=None) -> bool:
+    today = today or dt.date.today()
+    return recommendation_date + dt.timedelta(days=horizon_days) <= today
 
 
 def categorize_alpha(alpha: float) -> str:
-    for threshold, label in CATEGORY_THRESHOLDS:
-        if alpha >= threshold:
-            return label
+    percentage_points = alpha * 100
+    if percentage_points >= 10:
+        return "Excellent"
+    if percentage_points >= 2:
+        return "Good"
+    if percentage_points >= -2:
+        return "Bad"
     return "Very Poor"
 
 
-def compute_return(entry_price: float, exit_price: float) -> float:
-    return (exit_price / entry_price) - 1.0
+def compute_return(entry: float, exit_price: float) -> float:
+    if entry == 0:
+        raise ValueError("Entry price cannot be zero")
+    return exit_price / entry - 1
 
 
-def summarize_scores(recs: List[Dict]) -> Dict:
-    alphas = [r["alpha"] for r in recs if r.get("alpha") is not None]
+def compute_recommendation_alpha(action: str, stock_return: float, benchmark_return: float) -> float:
+    raw_alpha = stock_return - benchmark_return
+    if action in {"buy", "hold"}:
+        return raw_alpha
+    if action == "sell":
+        return -raw_alpha
+    raise ValueError(f"Unsupported recommendation action: {action}")
+
+
+def summarize_alphas(alphas):
     if not alphas:
-        return {"avg_alpha": None, "hit_rate": None, "categories": {}}
+        return {
+            "avg_alpha": None,
+            "hit_rate": None,
+            "category_counts": {},
+        }
 
-    avg_alpha = sum(alphas) / len(alphas)
-    hit_rate = sum(1 for a in alphas if a > 0) / len(alphas)
-    categories = {}
-    for rec in recs:
-        if rec.get("alpha") is None:
-            continue
-        categories[rec["category"]] = categories.get(rec["category"], 0) + 1
-
+    categories = [categorize_alpha(value) for value in alphas]
     return {
-        "avg_alpha": avg_alpha,
-        "hit_rate": hit_rate,
-        "categories": categories,
+        "avg_alpha": sum(alphas) / len(alphas),
+        "hit_rate": sum(1 for value in alphas if value > 0) / len(alphas),
+        "category_counts": dict(Counter(categories)),
     }

@@ -1,6 +1,9 @@
 .DS_Store
 __pycache__/
 *.pyc
+.coverage
+htmlcov/
 mvp/config.json
 mvp/mvp.sqlite
+/mvp.sqlite
 mvp/reports/

@@ -1,9 +1,10 @@
 import csv
 import re
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import List, Tuple
 
 from .utils import normalize_text
+
 
 GENERIC_WORDS = {
     "inc",
@@ -21,46 +22,48 @@ GENERIC_WORDS = {
     "the",
 }
 
-# Common aliases for companies whose official names differ from colloquial usage
+# Explicit aliases are safer than accepting every first word of a legal company name.
 ALIASES = {
-    "google": "GOOGL",
-    "facebook": "META",
+    "amazon": "AMZN",
     "aws": "AMZN",
+    "facebook": "META",
+    "google": "GOOGL",
+    "palantir": "PLTR",
+    "uber": "UBER",
 }
 
 
 class TickerUniverse:
     def __init__(self, tickers: List[dict]):
         self.tickers = tickers
-        self.symbols = {t["symbol"] for t in tickers}
+        self.symbols = {ticker["symbol"] for ticker in tickers}
         self.name_index = {}
         self.word_index = {}
         self._build_indexes()
 
     def _build_indexes(self):
-        for t in self.tickers:
-            name_norm = normalize_company_name(t["name"])
-            if not name_norm:
+        for ticker in self.tickers:
+            normalized_name = normalize_company_name(ticker["name"])
+            if not normalized_name:
                 continue
-            self.name_index[name_norm] = t["symbol"]
+            self.name_index[normalized_name] = ticker["symbol"]
 
-            words = name_norm.split()
+            words = normalized_name.split()
             if not words:
                 continue
-            first_word = words[0]
-            self.word_index.setdefault(first_word, []).append((name_norm, t["symbol"]))
+            self.word_index.setdefault(words[0], []).append(
+                (normalized_name, ticker["symbol"])
+            )
 
-        # Add common aliases
         for alias, symbol in ALIASES.items():
             if symbol in self.symbols:
                 self.name_index[alias] = symbol
                 self.word_index.setdefault(alias, []).append((alias, symbol))
 
 
-
 def normalize_company_name(name: str) -> str:
     text = normalize_text(name)
-    words = [w for w in text.split() if w not in GENERIC_WORDS]
+    words = [word for word in text.split() if word not in GENERIC_WORDS]
     return " ".join(words)
 
 
@@ -69,8 +72,8 @@ def load_tickers(csv_path: str) -> List[dict]:
     if not path.exists():
         raise FileNotFoundError(f"Ticker file not found: {csv_path}")
 
-    with path.open("r", newline="") as f:
-        reader = csv.DictReader(f)
+    with path.open("r", newline="", encoding="utf-8") as file:
+        reader = csv.DictReader(file)
         return [
             {
                 "symbol": row["symbol"].strip(),
@@ -83,34 +86,30 @@ def load_tickers(csv_path: str) -> List[dict]:
         ]
 
 
-def find_tickers_in_text(text: str, universe: TickerUniverse) -> List[Tuple[str, str]]:
+def find_tickers_in_text(
+    text: str, universe: TickerUniverse
+) -> List[Tuple[str, str]]:
     results = []
-    text_norm = normalize_text(text)
+    normalized_text = normalize_text(text)
 
-    # Direct ticker symbols (e.g., AAPL)
-    symbol_matches = re.findall(r"\b[A-Z]{1,5}\b", text)
-    for sym in symbol_matches:
-        if sym in universe.symbols:
-            results.append((sym, sym))
+    for symbol in re.findall(r"\b[A-Z]{1,5}\b", text):
+        if symbol in universe.symbols:
+            results.append((symbol, symbol))
 
-    # Company name matches (use word-boundary regex to avoid substring false positives)
-    words = set(text_norm.split())
-    for word in words:
+    for word in set(normalized_text.split()):
         if word not in universe.word_index:
             continue
-        for name_norm, symbol in universe.word_index[word]:
-            pattern = r"\b" + re.escape(name_norm) + r"\b"
-            if re.search(pattern, text_norm):
-                results.append((name_norm, symbol))
+        for normalized_name, symbol in universe.word_index[word]:
+            pattern = r"\b" + re.escape(normalized_name) + r"\b"
+            if re.search(pattern, normalized_text):
+                results.append((normalized_name, symbol))
 
-    # De-duplicate
     seen = set()
-    deduped = []
+    deduplicated = []
     for raw, symbol in results:
         key = (raw, symbol)
         if key in seen:
             continue
         seen.add(key)
-        deduped.append((raw, symbol))
-
-    return deduped
+        deduplicated.append((raw, symbol))
+    return deduplicated

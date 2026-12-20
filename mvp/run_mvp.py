@@ -3,48 +3,65 @@ import argparse
 import datetime as dt
 import json
 import logging
-import os
 from pathlib import Path
 from typing import Dict, List
 
 from lib import db
 from lib.captions import parse_vtt
 from lib.extract import extract_recommendations
-from lib.prices import ensure_benchmark, ensure_prices, get_benchmark_price, get_stock_price
+from lib.prices import (
+    ensure_benchmark_prices,
+    ensure_prices,
+    get_benchmark_price_on_or_after,
+    get_stock_price_on_or_after,
+)
 from lib.report import write_csv, write_report
-from lib.scoring import add_days, categorize_alpha, compute_return, summarize_scores
+from lib.scoring import (
+    categorize_alpha,
+    compute_recommendation_alpha,
+    compute_return,
+    horizon_is_mature,
+    summarize_alphas,
+)
 from lib.tickers import TickerUniverse, load_tickers
 from lib.utils import DATE_FMT, dump_json, ms_to_timestamp, parse_yt_date, utc_now_iso
 from lib.youtube import expand_sources, fetch_caption_text, fetch_video_info
 
 
 def load_config(path: Path) -> Dict:
-    with path.open("r") as f:
-        return json.load(f)
+    with path.open("r") as file:
+        return json.load(file)
 
 
 def get_or_create_creator(conn, name: str, channel_url: str) -> int:
-    cursor = conn.cursor()
-    cursor.execute(
+    conn.execute(
         """
-        INSERT OR IGNORE INTO creators (name, platform, channel_url, created_at)
+        INSERT INTO creators (name, platform, channel_url, created_at)
         VALUES (?, ?, ?, ?)
+        ON CONFLICT(channel_url) DO UPDATE SET name = excluded.name
         """,
         (name, "youtube", channel_url, utc_now_iso()),
     )
     conn.commit()
-    cursor.execute("SELECT id FROM creators WHERE channel_url = ?", (channel_url,))
-    return cursor.fetchone()[0]
+    return conn.execute(
+        "SELECT id FROM creators WHERE channel_url = ?", (channel_url,)
+    ).fetchone()[0]
 
 
 def insert_video(conn, creator_id: int, info: Dict, caption_status: str) -> int:
-    cursor = conn.cursor()
     youtube_id = info.get("id")
-    cursor.execute(
+    conn.execute(
         """
-        INSERT OR IGNORE INTO videos
+        INSERT INTO videos
         (creator_id, youtube_id, title, description, published_at, duration_s, caption_status, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(youtube_id) DO UPDATE SET
+            creator_id = excluded.creator_id,
+            title = excluded.title,
+            description = excluded.description,
+            published_at = excluded.published_at,
+            duration_s = excluded.duration_s,
+            caption_status = excluded.caption_status
         """,
         (
             creator_id,
@@ -58,30 +75,52 @@ def insert_video(conn, creator_id: int, info: Dict, caption_status: str) -> int:
         ),
     )
     conn.commit()
-    cursor.execute("SELECT id FROM videos WHERE youtube_id = ?", (youtube_id,))
-    return cursor.fetchone()[0]
+    return conn.execute(
+        "SELECT id FROM videos WHERE youtube_id = ?", (youtube_id,)
+    ).fetchone()[0]
 
 
-def insert_segments(conn, video_id: int, segments: List[Dict], language: str):
-    cursor = conn.cursor()
-    cursor.executemany(
+def clear_video_analysis(conn, video_id: int) -> None:
+    recommendation_ids = [
+        row[0]
+        for row in conn.execute(
+            "SELECT id FROM recommendations WHERE video_id = ?", (video_id,)
+        )
+    ]
+    if recommendation_ids:
+        placeholders = ",".join("?" for _ in recommendation_ids)
+        conn.execute(
+            f"DELETE FROM returns WHERE recommendation_id IN ({placeholders})",
+            recommendation_ids,
+        )
+        conn.execute(
+            f"DELETE FROM entities WHERE recommendation_id IN ({placeholders})",
+            recommendation_ids,
+        )
+    conn.execute("DELETE FROM recommendations WHERE video_id = ?", (video_id,))
+    conn.execute("DELETE FROM caption_segments WHERE video_id = ?", (video_id,))
+    conn.commit()
+
+
+def insert_segments(conn, video_id: int, segments: List[Dict], language: str) -> None:
+    conn.executemany(
         """
         INSERT INTO caption_segments (video_id, start_ms, end_ms, text, language)
         VALUES (?, ?, ?, ?, ?)
         """,
         [
-            (video_id, seg["start_ms"], seg["end_ms"], seg["text"], language)
-            for seg in segments
+            (video_id, segment["start_ms"], segment["end_ms"], segment["text"], language)
+            for segment in segments
         ],
     )
     conn.commit()
 
 
 def insert_recommendation(conn, video_id: int, creator_id: int, rec: Dict) -> int:
-    cursor = conn.cursor()
-    cursor.execute(
+    cursor = conn.execute(
         """
-        INSERT INTO recommendations (video_id, creator_id, action, snippet, start_ms, end_ms, confidence, extracted_at)
+        INSERT INTO recommendations
+        (video_id, creator_id, action, snippet, start_ms, end_ms, confidence, extracted_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
@@ -91,7 +130,7 @@ def insert_recommendation(conn, video_id: int, creator_id: int, rec: Dict) -> in
             rec["snippet"],
             rec["start_ms"],
             rec["end_ms"],
-            max(e["confidence"] for e in rec["entities"]),
+            rec["confidence"],
             utc_now_iso(),
         ),
     )
@@ -99,32 +138,148 @@ def insert_recommendation(conn, video_id: int, creator_id: int, rec: Dict) -> in
     return cursor.lastrowid
 
 
-def insert_entity(conn, recommendation_id: int, raw: str, ticker_id: int, confidence: float):
-    cursor = conn.cursor()
-    cursor.execute(
+def insert_entity(conn, recommendation_id: int, rec: Dict, ticker_id: int) -> None:
+    conn.execute(
         """
-        INSERT INTO entities (recommendation_id, raw_mention, resolved_ticker_id, resolution_confidence, market_hint)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO entities
+        (recommendation_id, raw_mention, resolved_ticker_id, resolution_confidence, market_hint)
+        VALUES (?, ?, ?, ?, 'US')
         """,
-        (recommendation_id, raw, ticker_id, confidence, "US"),
+        (
+            recommendation_id,
+            rec["raw_mention"],
+            ticker_id,
+            rec["resolution_confidence"],
+        ),
     )
     conn.commit()
 
 
-def reset_run_tables(conn):
-    cursor = conn.cursor()
-    cursor.executescript(
+def reset_run_tables(conn) -> None:
+    conn.executescript(
         """
-        DELETE FROM caption_segments;
-        DELETE FROM recommendations;
-        DELETE FROM entities;
         DELETE FROM returns;
+        DELETE FROM entities;
+        DELETE FROM recommendations;
+        DELETE FROM caption_segments;
         DELETE FROM creator_scores;
         DELETE FROM videos;
         DELETE FROM creators;
         """
     )
     conn.commit()
+
+
+def _pending_or_missing_row(rec, benchmark_symbol, horizon, target_date, status, reason=""):
+    video_url = f"https://www.youtube.com/watch?v={rec['youtube_id']}"
+    seconds = int(rec["start_ms"] / 1_000)
+    return {
+        "creator": rec["creator_name"],
+        "video_title": rec["title"],
+        "video_url": video_url,
+        "evidence_url": f"{video_url}&t={seconds}s",
+        "published_at": rec["published_at"],
+        "action": rec["action"],
+        "ticker": rec["symbol"],
+        "confidence": rec["confidence"],
+        "horizon_days": horizon,
+        "evaluation_status": status,
+        "status_reason": reason,
+        "target_exit_date": target_date.isoformat(),
+        "entry_date": None,
+        "entry_price": None,
+        "exit_date": None,
+        "exit_price": None,
+        "stock_return": None,
+        "benchmark_return": None,
+        "alpha": None,
+        "category": "Pending" if status == "pending" else "Unavailable",
+        "benchmark": benchmark_symbol,
+        "snippet": rec["snippet"],
+        "timestamp": ms_to_timestamp(rec["start_ms"]),
+    }
+
+
+def evaluate_recommendation(conn, rec, benchmark_symbol: str, horizon: int, today: dt.date):
+    published_date = dt.date.fromisoformat(rec["published_at"])
+    target_date = published_date + dt.timedelta(days=horizon)
+    status = "pending" if not horizon_is_mature(published_date, horizon, today) else "completed"
+    row = _pending_or_missing_row(
+        rec,
+        benchmark_symbol,
+        horizon,
+        target_date,
+        status,
+    )
+
+    entry = get_stock_price_on_or_after(conn, rec["ticker_id"], published_date)
+    if not entry:
+        row.update(
+            evaluation_status="missing_data",
+            category="Unavailable",
+            status_reason="No stock price within 7 days after publication",
+        )
+        return row
+
+    benchmark_entry = get_benchmark_price_on_or_after(conn, benchmark_symbol, entry.date)
+    if not benchmark_entry:
+        row.update(
+            evaluation_status="missing_data",
+            category="Unavailable",
+            status_reason="No benchmark price near the stock entry date",
+        )
+        return row
+
+    row.update(entry_date=entry.date.isoformat(), entry_price=entry.close)
+    if status == "pending":
+        row["status_reason"] = "Horizon has not elapsed"
+        return row
+
+    exit_point = get_stock_price_on_or_after(conn, rec["ticker_id"], target_date)
+    if not exit_point:
+        row.update(
+            evaluation_status="missing_data",
+            category="Unavailable",
+            status_reason="No stock price within 7 days after the target exit date",
+        )
+        return row
+
+    benchmark_exit = get_benchmark_price_on_or_after(
+        conn, benchmark_symbol, exit_point.date
+    )
+    if not benchmark_exit:
+        row.update(
+            evaluation_status="missing_data",
+            category="Unavailable",
+            status_reason="No benchmark price near the stock exit date",
+        )
+        return row
+
+    stock_return = compute_return(entry.close, exit_point.close)
+    benchmark_return = compute_return(benchmark_entry.close, benchmark_exit.close)
+    alpha = compute_recommendation_alpha(rec["action"], stock_return, benchmark_return)
+    row.update(
+        evaluation_status="completed",
+        status_reason="",
+        exit_date=exit_point.date.isoformat(),
+        exit_price=exit_point.close,
+        stock_return=stock_return,
+        benchmark_return=benchmark_return,
+        alpha=alpha,
+        category=categorize_alpha(alpha),
+    )
+    return row
+
+
+def _published_date(info, url: str):
+    if info.get("upload_date"):
+        return parse_yt_date(info["upload_date"])
+    if info.get("timestamp"):
+        return dt.datetime.fromtimestamp(
+            info["timestamp"], tz=dt.timezone.utc
+        ).date()
+    logging.warning("Missing publish date for %s", url)
+    return None
 
 
 def main():
@@ -137,20 +292,14 @@ def main():
     config_path = Path(args.config)
     if not config_path.is_absolute():
         config_path = base_dir / config_path
-
     config = load_config(config_path)
 
     cookies_from_browser = config.get("cookies_from_browser") or None
     if isinstance(cookies_from_browser, str):
         cookies_from_browser = (cookies_from_browser,)
 
-    api_key = os.getenv("ALPHAVANTAGE_API_KEY")
-    if not api_key:
-        raise SystemExit("Missing ALPHAVANTAGE_API_KEY environment variable")
-
     db_path = base_dir / config.get("database_path", "mvp.sqlite")
     output_dir = base_dir / config.get("output_dir", "reports")
-
     conn = db.connect(str(db_path))
     db.init_schema(conn)
     if args.reset:
@@ -159,7 +308,7 @@ def main():
     ticker_rows = load_tickers(str(base_dir / "data" / "tickers_us.csv"))
     db.upsert_tickers(
         conn,
-        [(t["symbol"], t["name"], t["exchange"], t["market"]) for t in ticker_rows],
+        [(item["symbol"], item["name"], item["exchange"], item["market"]) for item in ticker_rows],
     )
     universe = TickerUniverse(ticker_rows)
 
@@ -169,18 +318,18 @@ def main():
         config.get("max_videos_per_channel", 50),
         cookies_from_browser=cookies_from_browser,
     )
-
     analysis_windows = config.get("analysis_windows_months", [6, 12])
-    max_window_days = max(analysis_windows) * 30
-    earliest_date = dt.date.today() - dt.timedelta(days=max_window_days)
-
+    earliest_date = dt.date.today() - dt.timedelta(days=max(analysis_windows) * 30)
     coverage = {
         "videos_total": len(urls),
         "videos_processed": 0,
         "videos_skipped": 0,
         "recommendations_total": 0,
+        "conflicts_skipped": 0,
+        "completed_horizons": 0,
+        "pending_horizons": 0,
+        "missing_data_horizons": 0,
     }
-
     tickers_needed = set()
 
     for url in urls:
@@ -188,25 +337,25 @@ def main():
             info = fetch_video_info(url, cookies_from_browser=cookies_from_browser)
         except Exception as exc:
             logging.warning("Failed to fetch video info for %s: %s", url, exc)
-            continue
-        upload_date = info.get("upload_date")
-        timestamp = info.get("timestamp")
-        if upload_date:
-            published_date = parse_yt_date(upload_date)
-        elif timestamp:
-            published_date = dt.datetime.utcfromtimestamp(timestamp).date()
-        else:
-            logging.warning("Missing publish date for %s", url)
+            coverage["videos_skipped"] += 1
             continue
 
-        if published_date < earliest_date:
-            logging.info("Skipping %s — published %s, before cutoff %s", url, published_date, earliest_date)
+        published_date = _published_date(info, url)
+        if not published_date or published_date < earliest_date:
+            if published_date:
+                logging.info(
+                    "Skipping %s - published %s, before cutoff %s",
+                    url,
+                    published_date,
+                    earliest_date,
+                )
             coverage["videos_skipped"] += 1
             continue
 
         channel_url = info.get("channel_url") or info.get("uploader_url") or ""
         creator_name = info.get("uploader") or info.get("channel") or "Unknown Creator"
         creator_id = get_or_create_creator(conn, creator_name, channel_url)
+        published_info = {**info, "published_at": published_date.strftime(DATE_FMT)}
 
         try:
             caption_text = fetch_caption_text(
@@ -218,201 +367,170 @@ def main():
         except Exception as exc:
             logging.warning("Caption fetch failed for %s: %s", url, exc)
             caption_text = ""
+
         if not caption_text:
-            insert_video(conn, creator_id, {**info, "published_at": published_date.strftime(DATE_FMT)}, "missing")
+            insert_video(conn, creator_id, published_info, "missing")
             coverage["videos_skipped"] += 1
             continue
 
         segments = parse_vtt(caption_text)
-        video_id = insert_video(
-            conn,
-            creator_id,
-            {**info, "published_at": published_date.strftime(DATE_FMT)},
-            "available",
-        )
+        video_id = insert_video(conn, creator_id, published_info, "available")
+        clear_video_analysis(conn, video_id)
         insert_segments(conn, video_id, segments, config.get("language", "en"))
 
-        recs = extract_recommendations(segments, universe)
-        for rec in recs:
-            rec_id = insert_recommendation(conn, video_id, creator_id, rec)
-            for entity in rec["entities"]:
-                ticker_id = db.get_ticker_id(conn, entity["symbol"])
-                if not ticker_id:
-                    continue
-                insert_entity(conn, rec_id, entity["raw"], ticker_id, entity["confidence"])
-                tickers_needed.add(entity["symbol"])
+        recommendations, conflicts = extract_recommendations(segments, universe)
+        coverage["conflicts_skipped"] += len(conflicts)
+        for conflict in conflicts:
+            logging.info(
+                "Skipping %s because the video contains conflicting actions: %s",
+                conflict["symbol"],
+                ", ".join(conflict["actions"]),
+            )
+
+        for recommendation in recommendations:
+            ticker_id = db.get_ticker_id(conn, recommendation["symbol"])
+            if not ticker_id:
+                continue
+            recommendation_id = insert_recommendation(
+                conn, video_id, creator_id, recommendation
+            )
+            insert_entity(conn, recommendation_id, recommendation, ticker_id)
+            tickers_needed.add(recommendation["symbol"])
 
         coverage["videos_processed"] += 1
-        coverage["recommendations_total"] += len(recs)
+        coverage["recommendations_total"] += len(recommendations)
 
     benchmark_symbol = config.get("benchmark_symbol", "SPY")
-    ensure_benchmark(conn, benchmark_symbol, api_key)
-
+    ensure_benchmark_prices(conn, benchmark_symbol)
     for symbol in sorted(tickers_needed):
         ticker_id = db.get_ticker_id(conn, symbol)
         if ticker_id:
-            ensure_prices(conn, ticker_id, symbol, api_key)
+            ensure_prices(conn, ticker_id, symbol)
 
-    cursor = conn.cursor()
-    cursor.execute(
+    rec_rows = conn.execute(
         """
-        SELECT r.id, r.action, r.snippet, r.start_ms, r.end_ms,
+        SELECT r.id, r.action, r.snippet, r.start_ms, r.end_ms, r.confidence,
                v.published_at, v.title, v.youtube_id,
-               c.name as creator_name,
-               e.raw_mention, t.id as ticker_id, t.symbol
+               c.name AS creator_name,
+               e.raw_mention, t.id AS ticker_id, t.symbol
         FROM recommendations r
         JOIN videos v ON v.id = r.video_id
         JOIN creators c ON c.id = r.creator_id
         JOIN entities e ON e.recommendation_id = r.id
         JOIN tickers t ON t.id = e.resolved_ticker_id
+        ORDER BY v.published_at, r.start_ms
         """
-    )
-    rec_rows = cursor.fetchall()
+    ).fetchall()
 
     horizons = config.get("horizons_days", [30, 90, 180, 365])
-    returns_rows = []
-
-    for rec in rec_rows:
-        entry_date = rec["published_at"]
+    evaluation_rows = []
+    today = dt.date.today()
+    for recommendation in rec_rows:
         for horizon in horizons:
-            exit_date = add_days(entry_date, horizon)
-            entry_price = get_stock_price(conn, rec["ticker_id"], entry_date)
-            exit_price = get_stock_price(conn, rec["ticker_id"], exit_date)
-            benchmark_entry = get_benchmark_price(conn, benchmark_symbol, entry_date)
-            benchmark_exit = get_benchmark_price(conn, benchmark_symbol, exit_date)
-            if not entry_price or not exit_price or not benchmark_entry or not benchmark_exit:
+            row = evaluate_recommendation(
+                conn, recommendation, benchmark_symbol, horizon, today
+            )
+            evaluation_rows.append(row)
+            coverage[f"{row['evaluation_status']}_horizons"] += 1
+            if row["evaluation_status"] != "completed":
                 continue
-            stock_return = compute_return(entry_price, exit_price)
-            benchmark_return = compute_return(benchmark_entry, benchmark_exit)
-            alpha = stock_return - benchmark_return
-            category = categorize_alpha(alpha)
-
-            cursor.execute(
+            conn.execute(
                 """
                 INSERT INTO returns
-                (recommendation_id, horizon_days, entry_date, entry_price, exit_date, exit_price, stock_return, benchmark_return, alpha)
+                (recommendation_id, horizon_days, entry_date, entry_price, exit_date,
+                 exit_price, stock_return, benchmark_return, alpha)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    rec["id"],
+                    recommendation["id"],
                     horizon,
-                    entry_date,
-                    entry_price,
-                    exit_date,
-                    exit_price,
-                    stock_return,
-                    benchmark_return,
-                    alpha,
+                    row["entry_date"],
+                    row["entry_price"],
+                    row["exit_date"],
+                    row["exit_price"],
+                    row["stock_return"],
+                    row["benchmark_return"],
+                    row["alpha"],
                 ),
             )
-            returns_rows.append(
-                {
-                    "creator": rec["creator_name"],
-                    "video_title": rec["title"],
-                    "video_url": f"https://www.youtube.com/watch?v={rec['youtube_id']}",
-                    "published_at": entry_date,
-                    "action": rec["action"],
-                    "ticker": rec["symbol"],
-                    "entry_date": entry_date,
-                    "entry_price": entry_price,
-                    "exit_date": exit_date,
-                    "exit_price": exit_price,
-                    "horizon_days": horizon,
-                    "stock_return": stock_return,
-                    "benchmark_return": benchmark_return,
-                    "alpha": alpha,
-                    "category": category,
-                    "snippet": rec["snippet"],
-                    "timestamp": ms_to_timestamp(rec["start_ms"]),
-                }
-            )
-
     conn.commit()
 
+    conn.execute("DELETE FROM creator_scores")
+    conn.commit()
     creator_summaries = []
-    for creator_row in conn.execute("SELECT id, name FROM creators"):
-        creator_id = creator_row["id"]
-        creator_name = creator_row["name"]
+    for creator in conn.execute("SELECT id, name FROM creators ORDER BY name"):
         metrics = []
         for window in analysis_windows:
-            window_days = window * 30
-            window_start = (dt.date.today() - dt.timedelta(days=window_days)).strftime(DATE_FMT)
-            window_end = dt.date.today().strftime(DATE_FMT)
+            window_start = (today - dt.timedelta(days=window * 30)).strftime(DATE_FMT)
+            window_end = today.strftime(DATE_FMT)
             for horizon in horizons:
-                cursor.execute(
+                alpha_rows = conn.execute(
                     """
-                    SELECT r.alpha
-                    FROM returns r
-                    JOIN recommendations rec ON rec.id = r.recommendation_id
+                    SELECT ret.alpha
+                    FROM returns ret
+                    JOIN recommendations rec ON rec.id = ret.recommendation_id
                     JOIN videos v ON v.id = rec.video_id
                     WHERE rec.creator_id = ?
                       AND v.published_at BETWEEN ? AND ?
-                      AND r.horizon_days = ?
+                      AND ret.horizon_days = ?
                     """,
-                    (creator_id, window_start, window_end, horizon),
-                )
-                alphas = [row[0] for row in cursor.fetchall()]
-                recs = [
-                    {"alpha": alpha, "category": categorize_alpha(alpha)}
-                    for alpha in alphas
-                ]
-                summary = summarize_scores(recs)
+                    (creator["id"], window_start, window_end, horizon),
+                ).fetchall()
+                alphas = [row["alpha"] for row in alpha_rows]
+                summary = summarize_alphas(alphas)
+                category_json = dump_json(summary["category_counts"])
                 metrics.append(
                     {
                         "window_label": f"Last {window} months",
                         "horizon_label": f"{horizon} days",
+                        "sample_size": len(alphas),
                         "avg_alpha": summary["avg_alpha"],
                         "hit_rate": summary["hit_rate"],
-                        "category_summary": dump_json(summary["categories"]),
+                        "category_summary": category_json,
                     }
                 )
-                cursor.execute(
+                conn.execute(
                     """
                     INSERT INTO creator_scores
-                    (creator_id, window_start, window_end, horizon_days, avg_alpha, hit_rate, category_counts_json)
+                    (creator_id, window_start, window_end, horizon_days, avg_alpha,
+                     hit_rate, category_counts_json)
                     VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        creator_id,
+                        creator["id"],
                         window_start,
                         window_end,
                         horizon,
                         summary["avg_alpha"],
                         summary["hit_rate"],
-                        dump_json(summary["categories"]),
+                        category_json,
                     ),
                 )
         creator_summaries.append(
             {
-                "name": creator_name,
+                "name": creator["name"],
                 "videos_analyzed": conn.execute(
                     "SELECT COUNT(*) FROM videos WHERE creator_id = ? AND caption_status = 'available'",
-                    (creator_id,),
+                    (creator["id"],),
                 ).fetchone()[0],
                 "rec_count": conn.execute(
                     "SELECT COUNT(*) FROM recommendations WHERE creator_id = ?",
-                    (creator_id,),
+                    (creator["id"],),
                 ).fetchone()[0],
                 "metrics": metrics,
             }
         )
-
     conn.commit()
 
     overview = {
         "generated_at": utc_now_iso(),
-        "videos_total": coverage["videos_total"],
-        "videos_processed": coverage["videos_processed"],
-        "videos_skipped": coverage["videos_skipped"],
-        "recommendations_total": coverage["recommendations_total"],
         "benchmark": benchmark_symbol,
+        **coverage,
     }
-
     report_path = output_dir / "report.html"
     csv_path = output_dir / "recommendations.csv"
-    write_report(str(report_path), overview, creator_summaries, returns_rows)
-    write_csv(str(csv_path), returns_rows)
-
+    write_report(str(report_path), overview, creator_summaries, evaluation_rows)
+    write_csv(str(csv_path), evaluation_rows)
     logging.info("Report written to %s", report_path)
     logging.info("CSV written to %s", csv_path)
 

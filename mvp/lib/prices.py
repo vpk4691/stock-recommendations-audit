@@ -1,123 +1,155 @@
+import datetime as dt
 import logging
-import time
-from typing import Dict, Optional
+from dataclasses import dataclass
+from typing import Optional
 
-import requests
 import yfinance as yf
 
-ALPHAVANTAGE_URL = "https://www.alphavantage.co/query"
+
+DEFAULT_CACHE_MAX_AGE_DAYS = 7
+DEFAULT_TRADING_DAY_GAP = 7
 
 
-def _fetch_yfinance(symbol: str) -> Dict[str, float]:
-    """Fetch full daily close history via yfinance (free, no key needed)."""
-    ticker = yf.Ticker(symbol)
-    hist = ticker.history(period="2y")
-    if hist.empty:
-        logging.warning("yfinance returned no data for %s", symbol)
-        return {}
-    data = {}
-    for date, row in hist.iterrows():
-        data[date.strftime("%Y-%m-%d")] = float(row["Close"])
-    return data
+@dataclass(frozen=True)
+class PricePoint:
+    date: dt.date
+    close: float
 
 
-def _fetch_alphavantage(symbol: str, api_key: str) -> Dict[str, float]:
-    """Fetch daily close from Alpha Vantage (premium: full history, free: ~100 days)."""
-    params = {
-        "function": "TIME_SERIES_DAILY",
-        "symbol": symbol,
-        "apikey": api_key,
-        "outputsize": "compact",
-    }
-    resp = requests.get(ALPHAVANTAGE_URL, params=params, timeout=30)
-    resp.raise_for_status()
-    payload = resp.json()
+def _fetch_yfinance(symbol: str):
+    try:
+        history = yf.Ticker(symbol).history(period="2y", auto_adjust=True)
+    except Exception as exc:
+        logging.warning("Failed to fetch %s market data: %s", symbol, exc)
+        return []
 
-    if "Note" in payload:
-        raise RuntimeError(payload["Note"])
-    if "Error Message" in payload:
-        raise RuntimeError(payload["Error Message"])
-    if "Information" in payload:
-        raise RuntimeError(payload["Information"])
-
-    series = payload.get("Time Series (Daily)", {})
-    if not series:
-        logging.warning("No price data returned for %s. API response keys: %s", symbol, list(payload.keys()))
-    data = {}
-    for date_str, values in series.items():
-        close = values.get("5. adjusted close") or values.get("4. close")
+    rows = []
+    for index, row in history.iterrows():
+        close = row.get("Close")
         if close is None:
             continue
-        data[date_str] = float(close)
-    return data
+        rows.append((index.date().isoformat(), float(close)))
+    return rows
 
 
-def _store_prices(conn, ticker_id: int, data: Dict[str, float], source: str):
-    cursor = conn.cursor()
-    cursor.executemany(
+def _latest_cached_date(conn, table: str, key_column: str, key):
+    row = conn.execute(
+        f"SELECT MAX(date) AS max_date FROM {table} WHERE {key_column} = ?",
+        (key,),
+    ).fetchone()
+    if not row or not row["max_date"]:
+        return None
+    return dt.date.fromisoformat(row["max_date"])
+
+
+def _cache_is_fresh(latest_date, max_age_days: int) -> bool:
+    if latest_date is None:
+        return False
+    return latest_date >= dt.date.today() - dt.timedelta(days=max_age_days)
+
+
+def ensure_prices(conn, ticker_id: int, symbol: str, max_age_days: int = DEFAULT_CACHE_MAX_AGE_DAYS) -> bool:
+    latest = _latest_cached_date(conn, "prices_daily", "ticker_id", ticker_id)
+    if _cache_is_fresh(latest, max_age_days):
+        return False
+
+    logging.info("Fetching market history for %s", symbol)
+    rows = _fetch_yfinance(symbol)
+    if not rows:
+        return False
+
+    conn.executemany(
         """
-        INSERT OR IGNORE INTO prices_daily (ticker_id, date, close, source)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO prices_daily (ticker_id, date, close, source)
+        VALUES (?, ?, ?, 'yfinance')
+        ON CONFLICT(ticker_id, date, source) DO UPDATE SET close = excluded.close
         """,
-        [(ticker_id, date, close, source) for date, close in data.items()],
+        [(ticker_id, date, close) for date, close in rows],
     )
     conn.commit()
+    return True
 
 
-def _store_benchmark(conn, benchmark: str, data: Dict[str, float], source: str):
-    cursor = conn.cursor()
-    cursor.executemany(
-        """
-        INSERT OR IGNORE INTO benchmarks_daily (benchmark, date, close, source)
-        VALUES (?, ?, ?, ?)
-        """,
-        [(benchmark, date, close, source) for date, close in data.items()],
-    )
-    conn.commit()
-
-
-def ensure_prices(conn, ticker_id: int, symbol: str, api_key: str, rate_limit_sleep: int = 12):
-    cursor = conn.cursor()
-    cursor.execute("SELECT 1 FROM prices_daily WHERE ticker_id = ? LIMIT 1", (ticker_id,))
-    if cursor.fetchone():
-        return
-
-    logging.info("Fetching price history for %s", symbol)
-    data = _fetch_yfinance(symbol)
-    _store_prices(conn, ticker_id, data, "yfinance")
-
-
-def ensure_benchmark(conn, benchmark: str, api_key: str, rate_limit_sleep: int = 12):
-    cursor = conn.cursor()
-    cursor.execute(
-        "SELECT 1 FROM benchmarks_daily WHERE benchmark = ? LIMIT 1", (benchmark,)
-    )
-    if cursor.fetchone():
-        return
+def ensure_benchmark_prices(
+    conn,
+    benchmark: str,
+    max_age_days: int = DEFAULT_CACHE_MAX_AGE_DAYS,
+) -> bool:
+    latest = _latest_cached_date(conn, "benchmarks_daily", "benchmark", benchmark)
+    if _cache_is_fresh(latest, max_age_days):
+        return False
 
     logging.info("Fetching benchmark history for %s", benchmark)
-    data = _fetch_yfinance(benchmark)
-    _store_benchmark(conn, benchmark, data, "yfinance")
+    rows = _fetch_yfinance(benchmark)
+    if not rows:
+        return False
+
+    conn.executemany(
+        """
+        INSERT INTO benchmarks_daily (benchmark, date, close, source)
+        VALUES (?, ?, ?, 'yfinance')
+        ON CONFLICT(benchmark, date, source) DO UPDATE SET close = excluded.close
+        """,
+        [(benchmark, date, close) for date, close in rows],
+    )
+    conn.commit()
+    return True
 
 
-def _get_price_on_or_before(conn, table: str, key_field: str, key_value: str, date: str) -> Optional[float]:
-    cursor = conn.cursor()
-    cursor.execute(
+def _get_price_on_or_after(
+    conn,
+    table: str,
+    key_column: str,
+    key,
+    target_date: dt.date,
+    max_gap_days: int,
+) -> Optional[PricePoint]:
+    row = conn.execute(
         f"""
-        SELECT close FROM {table}
-        WHERE {key_field} = ? AND date <= ?
-        ORDER BY date DESC
+        SELECT date, close
+        FROM {table}
+        WHERE {key_column} = ? AND date >= ?
+        ORDER BY date ASC
         LIMIT 1
         """,
-        (key_value, date),
+        (key, target_date.isoformat()),
+    ).fetchone()
+    if not row:
+        return None
+
+    actual_date = dt.date.fromisoformat(row["date"])
+    if actual_date > target_date + dt.timedelta(days=max_gap_days):
+        return None
+    return PricePoint(date=actual_date, close=float(row["close"]))
+
+
+def get_stock_price_on_or_after(
+    conn,
+    ticker_id: int,
+    target_date: dt.date,
+    max_gap_days: int = DEFAULT_TRADING_DAY_GAP,
+) -> Optional[PricePoint]:
+    return _get_price_on_or_after(
+        conn,
+        "prices_daily",
+        "ticker_id",
+        ticker_id,
+        target_date,
+        max_gap_days,
     )
-    row = cursor.fetchone()
-    return float(row[0]) if row else None
 
 
-def get_stock_price(conn, ticker_id: int, date: str) -> Optional[float]:
-    return _get_price_on_or_before(conn, "prices_daily", "ticker_id", ticker_id, date)
-
-
-def get_benchmark_price(conn, benchmark: str, date: str) -> Optional[float]:
-    return _get_price_on_or_before(conn, "benchmarks_daily", "benchmark", benchmark, date)
+def get_benchmark_price_on_or_after(
+    conn,
+    benchmark: str,
+    target_date: dt.date,
+    max_gap_days: int = DEFAULT_TRADING_DAY_GAP,
+) -> Optional[PricePoint]:
+    return _get_price_on_or_after(
+        conn,
+        "benchmarks_daily",
+        "benchmark",
+        benchmark,
+        target_date,
+        max_gap_days,
+    )
